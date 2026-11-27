@@ -116,7 +116,7 @@
     });
     fit(map, latlngs);
     if (stops.length < 2) { onSummary && onSummary(null); return; }
-    const straight = L.polyline(latlngs, { color: '#e0352b', weight: 3, dashArray: '6 8', opacity: 0.8 }).addTo(map);
+    const straight = L.polyline(latlngs, { color: '#2f7de1', weight: 3, dashArray: '6 8', opacity: 0.8 }).addTo(map);
     try {
       // OSRM demo server caps waypoints; chunk long tours.
       const chunks = [];
@@ -127,7 +127,7 @@
         distance += r.distance; duration += r.duration; coords.push(...r.coords);
       }
       map.removeLayer(straight);
-      L.polyline(coords, { color: '#e0352b', weight: 4, opacity: 0.9 }).addTo(map);
+      L.polyline(coords, { color: '#2f7de1', weight: 4, opacity: 0.9 }).addTo(map);
       onSummary && onSummary({ distance, duration, stops: stops.length });
     } catch (e) {
       onSummary && onSummary({ error: true, stops: stops.length });
@@ -148,10 +148,10 @@
     if (pts.length < 2) { onRoute && onRoute(null); return; }
     try {
       const r = await route(pts);
-      if (map) L.polyline(r.coords, { color: '#e0352b', weight: 4, opacity: 0.9 }).addTo(map);
+      if (map) L.polyline(r.coords, { color: '#2f7de1', weight: 4, opacity: 0.9 }).addTo(map);
       onRoute && onRoute(r, pts);
     } catch (e) {
-      if (map) L.polyline(pts.map((p) => [p.lat, p.lng]), { color: '#e0352b', weight: 3, dashArray: '6 8' }).addTo(map);
+      if (map) L.polyline(pts.map((p) => [p.lat, p.lng]), { color: '#2f7de1', weight: 3, dashArray: '6 8' }).addTo(map);
       onRoute && onRoute({ error: true }, pts);
     }
   }
