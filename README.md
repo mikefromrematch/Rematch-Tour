@@ -14,6 +14,7 @@ It's a static web app with no build step and no account. It works on phones and 
   - venue info: address, phone, capacity, ages
   - lodging: address, phone, confirmation number, check-in time
   - notes for parking, settlement, guest list and similar
+- **Venue lookup.** Start typing a venue or hotel name and pick the right match from the list. That fills in the address and pins it on the map. If it isn't listed, type the address yourself.
 - **Maps and directions.** The overview has a map of the whole route with total miles and drive time. Each day page has a map of the drive from the previous stop to the venue to the hotel, with the distance and time. Buttons open the drive in Google Maps, Apple Maps or Waze.
 - **Expenses.** Log expenses as the day goes. The Expenses tab totals them by category and by who paid, and exports a CSV.
 - **Day sheets.** Print one clean black-and-white sheet per show, or print every sheet for the tour at once. Expenses can be included or left off.
@@ -43,7 +44,7 @@ The desktop app keeps its own data, separate from the browser. Move tours betwee
 
 Tour data is saved in the browser on each device (localStorage). Nothing is sent to a server. To share the tour with the band, use **Tours → Export backup** and import the file on the other phones. Export a backup now and then so you don't lose anything.
 
-Maps use OpenStreetMap tiles. Addresses are looked up with Nominatim and drive times come from the public OSRM router. All three are free and need no API key, but they need a connection. Without signal, everything except the maps keeps working.
+Maps use OpenStreetMap tiles. Venue and hotel suggestions come from Photon (komoot). Addresses are looked up with Nominatim and drive times come from the public OSRM router. All of these are free and need no API key, but they need a connection. Without signal, everything except the maps keeps working.
 
 ## Files
 

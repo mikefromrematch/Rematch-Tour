@@ -20,6 +20,7 @@
       date,
       type: type || 'show',          // show | travel | off
       city: '',
+      cityGeo: null,                 // {lat,lng} of the city itself, used until the venue is pinned
       venue: { name: '', address: '', phone: '', capacity: '', ages: '', lat: null, lng: null },
       times: { loadIn: '', soundcheck: '', doors: '', curfew: '' },
       schedule: [],                  // [{id, time, label}]
@@ -117,6 +118,7 @@
         const p = days[j];
         if (p.hotel.lat != null) return { lat: p.hotel.lat, lng: p.hotel.lng, label: p.hotel.name || p.hotel.address, address: p.hotel.address, day: p };
         if (p.venue.lat != null) return { lat: p.venue.lat, lng: p.venue.lng, label: (p.venue.name || p.city), address: p.venue.address, day: p };
+        if (p.cityGeo) return { lat: p.cityGeo.lat, lng: p.cityGeo.lng, label: p.city, address: p.city, day: p };
       }
       return null;
     },

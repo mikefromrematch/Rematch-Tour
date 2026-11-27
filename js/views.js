@@ -78,7 +78,9 @@
         <label class="fld"><span>Type</span>
           <select name="type"><option value="show">Show</option><option value="travel">Travel</option><option value="off">Day off</option></select></label>
         <label class="fld"><span>City</span><input name="city" placeholder="Chicago, IL"></label>
-        <label class="fld"><span>Venue</span><input name="venue" placeholder="Venue name"></label>
+        <label class="fld"><span>Venue</span><input name="venue" placeholder="Start typing the venue…" data-suggest="newvenue" autocomplete="off"></label>
+        <input type="hidden" name="vAddress"><input type="hidden" name="vLat"><input type="hidden" name="vLng"><input type="hidden" name="vCity">
+        <div class="pick-note small muted" id="newvenue-note"></div>
         <button class="btn btn-primary" type="submit">Add</button>
       </form>
     </section>
@@ -199,7 +201,9 @@
   }
 
   function routeSummaryHTML(day, prev) {
-    if (!prev) return '<span class="muted">First stop of the tour — add a venue address to see it on the map.</span>';
+    if (!prev) return day.venue.lat != null
+      ? '<span class="muted">First stop of the tour.</span>'
+      : '<span class="muted">First stop of the tour — pick the venue from the suggestions or add its address to see it on the map.</span>';
     if (day.venue.lat == null) return `<span class="muted">Coming from ${e(prev.label || 'previous stop')}. Add the venue address to get drive time.</span>`;
     const r = day.route && day.route.key === U.routeKey(prev, day.venue) ? day.route : null;
     if (r && r.distance) return `From <strong>${e(prev.label || 'previous stop')}</strong>: <strong>${U.fmtDistance(r.distance)}</strong> · about <strong>${U.fmtDuration(r.duration)}</strong> driving`;
@@ -255,7 +259,7 @@
               ${['show', 'travel', 'off'].map((t) => `<option value="${t}" ${d.type === t ? 'selected' : ''}>${DaySheet.TYPE_LABEL[t]}</option>`).join('')}</select></label>
           </div>
           ${field('City', 'city', d.city, 'placeholder="Chicago, IL"')}
-          ${field(isShow ? 'Venue' : 'Destination', 'venue.name', v.name)}
+          ${field(isShow ? 'Venue' : 'Destination', 'venue.name', v.name, 'data-suggest="venue" autocomplete="off" placeholder="Start typing — pick a match to fill the address"')}
           <div class="fld-with-btn">
             ${field('Address', 'venue.address', v.address, 'placeholder="Street, city, state"')}
             <button class="btn btn-sm" data-act="locate" data-what="venue">${v.lat != null ? 'Re-locate' : 'Find on map'}</button>
@@ -268,7 +272,7 @@
           </div>`)}
         ${card('Directions', 'travel', travelSection(d))}
         ${card('Lodging', 'hotel', `
-          ${field('Hotel / Where we sleep', 'hotel.name', h.name)}
+          ${field('Hotel / Where we sleep', 'hotel.name', h.name, 'data-suggest="hotel" autocomplete="off" placeholder="Start typing — pick a match to fill the address"')}
           <div class="fld-with-btn">
             ${field('Address', 'hotel.address', h.address)}
             <button class="btn btn-sm" data-act="locate" data-what="hotel">${h.lat != null ? 'Re-locate' : 'Find on map'}</button>

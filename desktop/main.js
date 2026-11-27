@@ -12,6 +12,7 @@ const MAP_HOSTS = [
   'https://tile.openstreetmap.org/*',
   'https://nominatim.openstreetmap.org/*',
   'https://router.project-osrm.org/*',
+  'https://photon.komoot.io/*',
 ];
 
 function openOutside(url) {

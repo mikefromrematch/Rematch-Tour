@@ -18,6 +18,7 @@
     const scroll = window.scrollY;
 
     Store.flush();
+    Suggest.close();
     ctx.view = view;
     ctx.day = null;
     document.body.classList.toggle('print-mode', view === 'print' || view === 'print-all');
@@ -148,20 +149,137 @@
     }
   }
 
-  // Geocode new dates in the background so they land on the tour map.
-  async function geocodeNewDays(days) {
+  // Pin new dates to their city in the background so they show on the tour map.
+  // The venue itself is only pinned when someone picks a suggestion or enters an address.
+  async function geocodeCities(days) {
+    let changed = false;
     for (const d of days) {
-      const q = d.venue.name && d.city ? `${d.venue.name}, ${d.city}` : d.city;
-      if (!q) continue;
+      if (!d.city || d.cityGeo) continue;
       try {
-        let r = await Maps.geocode(q);
-        if (!r && d.venue.name && d.city) r = await Maps.geocode(d.city);
-        if (r && d.venue.lat == null) { d.venue.lat = r.lat; d.venue.lng = r.lng; }
-      } catch (e) { return; }
+        const r = await Maps.geocode(d.city);
+        if (r) { d.cityGeo = { lat: r.lat, lng: r.lng }; changed = true; }
+      } catch (e) { break; }
     }
+    if (!changed) return;
     Store.save(true);
     if (ctx.view === 'overview') { const y = window.scrollY; app.innerHTML = Views.overview(); mountTourMap(); window.scrollTo(0, y); }
+    else if (ctx.view === 'day' && ctx.day && days.includes(ctx.day)) { rerenderSection('travel'); }
   }
+
+  /* ---------- Place suggestions (venue / hotel) ---------- */
+  const Suggest = {
+    input: null, box: null, items: [], idx: -1, seq: 0,
+
+    context(input) {
+      const kind = input.dataset.suggest;
+      if (kind === 'newvenue') {
+        const city = input.form.elements.city.value.trim();
+        return { kind, city, bias: null };
+      }
+      const d = ctx.day;
+      const bias = d.cityGeo || (d.venue.lat != null ? d.venue : null) || Store.previousStop(d);
+      return { kind, city: d.city, bias };
+    },
+
+    search: U.debounce(async (input) => {
+      const q = input.value.trim();
+      if (q.length < 3 || document.activeElement !== input) { Suggest.close(); return; }
+      const { city, bias } = Suggest.context(input);
+      const query = city && !q.toLowerCase().includes(city.split(',')[0].toLowerCase()) ? `${q}, ${city}` : q;
+      const seq = ++Suggest.seq;
+      let results = [];
+      try {
+        results = await Maps.searchPlaces(query, bias);
+        // If the city made the search too narrow, try the name alone.
+        if (!results.length && query !== q) results = await Maps.searchPlaces(q, bias);
+      } catch (e) {
+        if (seq === Suggest.seq) Suggest.show(input, [], "Can't search right now (no signal?). Type the address below.");
+        return;
+      }
+      if (seq !== Suggest.seq || document.activeElement !== input) return;
+      Suggest.show(input, results, results.length ? 'Not in the list? Just type the address below.' : 'No matches. Type the address below.');
+    }, 300),
+
+    show(input, items, note) {
+      Suggest.close();
+      Suggest.input = input;
+      Suggest.items = items;
+      Suggest.idx = -1;
+      const box = document.createElement('div');
+      box.className = 'suggest';
+      box.setAttribute('role', 'listbox');
+      box.innerHTML = items.map((r, i) => `
+        <button type="button" class="sug" data-i="${i}" role="option">
+          <div><span class="sug-name">${U.esc(r.name)}</span>${r.kind ? `<span class="sug-kind">${U.esc(r.kind)}</span>` : ''}</div>
+          <div class="sug-addr">${U.esc(r.address || r.city)}</div>
+        </button>`).join('') + `<div class="sug-note">${U.esc(note)}</div>`;
+      // mousedown so the pick lands before the input loses focus
+      box.addEventListener('mousedown', (ev) => {
+        const b = ev.target.closest('.sug');
+        ev.preventDefault();
+        if (b) Suggest.pick(+b.dataset.i);
+      });
+      input.closest('.fld').appendChild(box);
+      Suggest.box = box;
+    },
+
+    move(dir) {
+      if (!Suggest.box || !Suggest.items.length) return;
+      Suggest.idx = (Suggest.idx + dir + Suggest.items.length) % Suggest.items.length;
+      U.$$('.sug', Suggest.box).forEach((b, i) => b.classList.toggle('on', i === Suggest.idx));
+    },
+
+    close() {
+      Suggest.seq++;
+      if (Suggest.box) Suggest.box.remove();
+      Suggest.box = null; Suggest.items = []; Suggest.idx = -1;
+    },
+
+    pick(i) {
+      const r = Suggest.items[i];
+      const input = Suggest.input;
+      if (!r || !input) return;
+      Suggest.close();
+      const kind = input.dataset.suggest;
+      const address = r.hasStreet ? r.address : (r.address || r.city);
+
+      if (kind === 'newvenue') {
+        const f = input.form.elements;
+        input.value = r.name;
+        f.vAddress.value = address; f.vLat.value = r.lat; f.vLng.value = r.lng; f.vCity.value = r.city;
+        if (!f.city.value.trim() && r.city) f.city.value = r.city;
+        document.getElementById('newvenue-note').textContent = '📍 ' + address;
+        return;
+      }
+
+      const d = ctx.day;
+      const obj = d[kind];
+      obj.name = r.name;
+      obj.address = address;
+      obj.lat = r.lat; obj.lng = r.lng;
+      const setVal = (bind, v) => { const el = app.querySelector(`[data-bind="${bind}"]`); if (el) el.value = v; };
+      setVal(`${kind}.name`, obj.name);
+      setVal(`${kind}.address`, obj.address);
+      if (!d.city && r.city) { d.city = r.city; setVal('city', d.city); liveUpdate('city'); }
+      if (kind === 'venue') liveUpdate('venue.name');
+      Store.save(true);
+      const status = document.getElementById('geo-' + kind);
+      if (status) status.textContent = '📍 On the map' + (r.hasStreet ? '' : ' — no street address listed, add it if you have it');
+      U.$$(`[data-act="locate"][data-what="${kind}"]`).forEach((b) => { b.textContent = 'Re-locate'; });
+      rerenderSection('travel');
+    },
+  };
+
+  app.addEventListener('keydown', (ev) => {
+    if (!Suggest.box || ev.target !== Suggest.input) return;
+    if (ev.key === 'ArrowDown') { ev.preventDefault(); Suggest.move(1); }
+    else if (ev.key === 'ArrowUp') { ev.preventDefault(); Suggest.move(-1); }
+    else if (ev.key === 'Enter' && Suggest.idx >= 0) { ev.preventDefault(); Suggest.pick(Suggest.idx); }
+    else if (ev.key === 'Escape') { Suggest.close(); }
+  });
+  app.addEventListener('focusout', (ev) => {
+    if (ev.target === Suggest.input) setTimeout(() => { if (document.activeElement !== Suggest.input) Suggest.close(); }, 150);
+  });
 
   /* ---------- Partial re-render (keeps focus) ---------- */
   function rerenderSection(name) {
@@ -197,7 +315,18 @@
     return false;
   }
 
-  app.addEventListener('input', (ev) => writeBind(ev.target));
+  app.addEventListener('input', (ev) => {
+    const t = ev.target;
+    writeBind(t);
+    if (t.dataset.suggest) {
+      if (t.dataset.suggest === 'newvenue') {
+        // Typing again means the earlier pick no longer applies.
+        ['vAddress', 'vLat', 'vLng', 'vCity'].forEach((n) => { t.form.elements[n].value = ''; });
+        document.getElementById('newvenue-note').textContent = '';
+      }
+      Suggest.search(t);
+    }
+  });
 
   app.addEventListener('change', (ev) => {
     const t = ev.target;
@@ -214,6 +343,11 @@
       Store.save(true);
       if (d[what].address.trim()) locate(what, true);
       else { rerenderSection('travel'); }
+    }
+    if (p === 'city') {
+      d.cityGeo = null;
+      Store.save(true);
+      geocodeCities([d]);
     }
     if (/^sets\.\d+\.us$/.test(p)) setTimeout(() => rerenderSection('sets'));
     if (/^contacts\.\d+\.(phone|email)$/.test(p)) setTimeout(() => rerenderSection('contacts'));
@@ -235,12 +369,17 @@
         const d = Store.addDay(dt, data.type);
         d.city = data.city.trim();
         d.venue.name = data.venue.trim();
+        if (data.vLat) {
+          d.venue.address = data.vAddress;
+          d.venue.lat = +data.vLat;
+          d.venue.lng = +data.vLng;
+        }
         created.push(d);
       }
       Store.save(true);
       U.toast(created.length === 1 ? `Added ${U.fmtDate(created[0].date)}` : `Added ${created.length} dates`);
       route();
-      geocodeNewDays(created.filter((d) => d.city));
+      geocodeCities(created.filter((d) => d.city && d.venue.lat == null));
       return;
     }
 

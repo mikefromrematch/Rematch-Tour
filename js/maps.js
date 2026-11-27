@@ -24,6 +24,60 @@
     return out;
   }
 
+  /* Place search for as-you-type suggestions (venues, hotels).
+   * Uses Photon (komoot), which is built for search-as-you-type; Nominatim's policy forbids that. */
+  const searchCache = {};
+  const PRETTY = {
+    music_venue: 'Music venue', nightclub: 'Nightclub', bar: 'Bar', pub: 'Pub', theatre: 'Theatre',
+    arts_centre: 'Arts centre', events_venue: 'Event venue', community_centre: 'Community centre',
+    concert_hall: 'Concert hall', stadium: 'Stadium', hotel: 'Hotel', motel: 'Motel', hostel: 'Hostel',
+    guest_house: 'Guest house', restaurant: 'Restaurant', cafe: 'Café', brewery: 'Brewery',
+  };
+
+  function formatPlace(f) {
+    const p = f.properties || {};
+    const [lng, lat] = f.geometry.coordinates;
+    const street = [p.housenumber, p.street].filter(Boolean).join(' ');
+    const town = p.city || p.town || p.village || p.locality || p.district || p.county || '';
+    const cityState = [town, p.state].filter(Boolean).join(', ');
+    const tail = [cityState + (p.postcode ? ' ' + p.postcode : ''), p.countrycode && p.countrycode !== 'US' ? p.country : '']
+      .map((s) => s.trim()).filter(Boolean).join(', ');
+    const address = [street, tail].filter(Boolean).join(', ');
+    const value = p.osm_value || '';
+    return {
+      name: p.name || street || town,
+      address,
+      hasStreet: !!street,
+      city: cityState,
+      kind: PRETTY[value] || (value && value !== 'yes' ? value.replace(/_/g, ' ').replace(/^./, (c) => c.toUpperCase()) : ''),
+      lat, lng,
+    };
+  }
+
+  async function searchPlaces(query, bias) {
+    query = (query || '').trim();
+    if (query.length < 3) return [];
+    const key = query + '|' + (bias ? `${(+bias.lat).toFixed(2)},${(+bias.lng).toFixed(2)}` : '');
+    if (searchCache[key]) return searchCache[key];
+    const url = new URL('https://photon.komoot.io/api/');
+    url.searchParams.set('q', query);
+    url.searchParams.set('limit', '7');
+    url.searchParams.set('lang', 'en');
+    if (bias && bias.lat != null) { url.searchParams.set('lat', bias.lat); url.searchParams.set('lon', bias.lng); }
+    const res = await fetch(url);
+    if (!res.ok) throw new Error('Search failed');
+    const data = await res.json();
+    const seen = new Set();
+    const out = (data.features || []).map(formatPlace).filter((r) => {
+      const k = r.name + '|' + r.address;
+      if (seen.has(k)) return false;
+      seen.add(k);
+      return true;
+    }).slice(0, 6);
+    searchCache[key] = out;
+    return out;
+  }
+
   // points: [{lat,lng}, ...] -> {distance (m), duration (s), coords [[lat,lng]...], legs:[{distance,duration}]}
   async function route(points) {
     const pts = points.filter((p) => p && p.lat != null);
@@ -107,6 +161,7 @@
     days.forEach((d) => {
       if (d.venue.lat != null) stops.push({ lat: d.venue.lat, lng: d.venue.lng, day: d, kind: 'venue' });
       else if (d.hotel.lat != null) stops.push({ lat: d.hotel.lat, lng: d.hotel.lng, day: d, kind: 'hotel' });
+      else if (d.cityGeo) stops.push({ lat: d.cityGeo.lat, lng: d.cityGeo.lng, day: d, kind: 'city' });
     });
     if (!map) return;
     const latlngs = stops.map((s) => [s.lat, s.lng]);
@@ -156,5 +211,5 @@
     }
   }
 
-  window.Maps = { geocode, route, directionLinks, tourMap, dayMap };
+  window.Maps = { geocode, searchPlaces, route, directionLinks, tourMap, dayMap };
 })();

@@ -72,7 +72,7 @@ input, select, textarea {
 input:focus, select:focus, textarea:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-dim); }
 input[type="time"], input[type="date"] { font-variant-numeric: tabular-nums; }
 textarea { resize: vertical; line-height: 1.5; }
-.fld { display: flex; flex-direction: column; gap: 4px; margin-bottom: 10px; min-width: 0; }
+.fld { display: flex; flex-direction: column; gap: 4px; margin-bottom: 10px; min-width: 0; position: relative; }
 .fld > span { font-size: 11.5px; font-weight: 600; text-transform: uppercase; letter-spacing: .07em; color: var(--muted); }
 .fld-with-btn { display: grid; grid-template-columns: 1fr auto; gap: 8px; align-items: end; }
 .fld-with-btn .btn { margin-bottom: 10px; min-height: 40px; }
@@ -83,6 +83,25 @@ textarea { resize: vertical; line-height: 1.5; }
 .grid2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .grid3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .grid4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+
+/* ---------- Place suggestions ---------- */
+.suggest {
+  position: absolute; left: 0; right: 0; top: 100%; z-index: 1200; margin-top: 4px;
+  background: #1b1b1b; border: 1px solid #3a3a3a; border-radius: 8px; overflow: hidden;
+  box-shadow: 0 12px 30px rgba(0,0,0,.6); max-height: 340px; overflow-y: auto;
+}
+.sug {
+  display: block; width: 100%; text-align: left; cursor: pointer; font: inherit; color: var(--text);
+  background: none; border: 0; border-bottom: 1px solid #262626; padding: 9px 12px;
+}
+.sug:last-child { border-bottom: 0; }
+.sug:hover, .sug.on { background: var(--accent-dim); }
+.sug-name { font-weight: 600; }
+.sug-kind { font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--accent); margin-left: 6px; font-weight: 600; }
+.sug-addr { font-size: 12.5px; color: var(--muted); margin-top: 1px; }
+.sug-note { padding: 8px 12px; font-size: 12px; color: var(--muted); background: #151515; }
+.pick-note { grid-column: 1 / -1; margin-top: -2px; }
+.pick-note:empty { display: none; }
 
 /* ---------- Cards ---------- */
 .card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px; margin-bottom: 16px; }
