@@ -1,0 +1,14 @@
+{
+  "name": "Rematch Tour",
+  "short_name": "Rematch",
+  "description": "Tour manager for Rematch — dates, day sheets, directions and expenses.",
+  "start_url": "./#/today",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#0d0d0d",
+  "theme_color": "#0d0d0d",
+  "icons": [
+    { "src": "assets/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "assets/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}

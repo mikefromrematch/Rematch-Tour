@@ -1,0 +1,31 @@
+/* Offline support: serve the app shell from cache, refresh it in the background. */
+const CACHE = 'rematch-tour-v1';
+const SHELL = [
+  './', 'index.html', 'manifest.webmanifest',
+  'css/app.css', 'css/print.css',
+  'js/util.js', 'js/store.js', 'js/maps.js', 'js/daysheet.js', 'js/views.js', 'js/app.js',
+  'assets/logo-white.png', 'assets/logo-black.png', 'assets/icon-192.png', 'assets/icon-512.png', 'assets/icon-180.png',
+  'https://unpkg.com/leaflet@1.9.4/dist/leaflet.css', 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.js',
+];
+
+self.addEventListener('install', (e) => {
+  e.waitUntil(caches.open(CACHE).then((c) => Promise.allSettled(SHELL.map((u) => c.add(u)))).then(() => self.skipWaiting()));
+});
+
+self.addEventListener('activate', (e) => {
+  e.waitUntil(caches.keys().then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim()));
+});
+
+self.addEventListener('fetch', (e) => {
+  const url = new URL(e.request.url);
+  if (e.request.method !== 'GET') return;
+  const cacheable = url.origin === location.origin || url.host === 'unpkg.com' || url.host.endsWith('fonts.googleapis.com') || url.host.endsWith('fonts.gstatic.com');
+  if (!cacheable) return; // map tiles, geocoding and routing always go to the network
+  e.respondWith(
+    caches.open(CACHE).then(async (cache) => {
+      const hit = await cache.match(e.request, { ignoreSearch: url.origin === location.origin });
+      const net = fetch(e.request).then((res) => { if (res.ok) cache.put(e.request, res.clone()); return res; }).catch(() => hit);
+      return hit || net;
+    })
+  );
+});

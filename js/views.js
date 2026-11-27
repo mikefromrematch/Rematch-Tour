@@ -1,0 +1,407 @@
+/* HTML for each screen. Inputs with data-bind="path" write straight into the current day. */
+(function () {
+  const e = U.esc;
+
+  const CATEGORIES = ['Gas', 'Food', 'Lodging', 'Tolls', 'Parking', 'Van / Repairs', 'Gear', 'Merch', 'Supplies', 'Other'];
+  const ROLES = ['Promoter', 'Venue Manager', 'Production Manager', 'FOH Engineer', 'Monitor Engineer', 'Hospitality', 'Box Office', 'Merch', 'Security', 'Booking Agent', 'Tour Manager'];
+
+  function datalists() {
+    const members = Store.settings().members.split(',').map((x) => x.trim()).filter(Boolean);
+    return `
+      <datalist id="dl-cat">${CATEGORIES.map((c) => `<option value="${e(c)}">`).join('')}</datalist>
+      <datalist id="dl-role">${ROLES.map((c) => `<option value="${e(c)}">`).join('')}</datalist>
+      <datalist id="dl-members">${members.map((c) => `<option value="${e(c)}">`).join('')}</datalist>
+      <datalist id="dl-band"><option value="${e(Store.settings().bandName)}"></datalist>`;
+  }
+
+  const field = (label, bind, val, attrs = '') => `
+    <label class="fld"><span>${label}</span><input data-bind="${bind}" value="${e(val)}" ${attrs}></label>`;
+  const timeField = (label, bind, val) => field(label, bind, val, 'type="time"');
+
+  /* ---------- Overview ---------- */
+  function overview() {
+    const tour = Store.tour();
+    const days = Store.days();
+    const today = U.today();
+    const shows = days.filter((d) => d.type === 'show').length;
+    const spent = days.reduce((a, d) => a + d.expenses.reduce((b, x) => b + (Number(x.amount) || 0), 0), 0);
+    const last = days.length ? days[days.length - 1].date : null;
+    const nextDate = last ? U.addDays(last, 1) : today;
+    const range = days.length ? `${U.fmtDate(days[0].date, { month: 'short', day: 'numeric' })} – ${U.fmtDate(last, { month: 'short', day: 'numeric', year: 'numeric' })}` : 'No dates yet';
+
+    const rows = days.map((d, i) => {
+      const keyTimes = [];
+      if (d.times.loadIn) keyTimes.push(`Load ${U.fmtTime(d.times.loadIn)}`);
+      const us = d.sets.find((s) => s.us);
+      if (us && us.start) keyTimes.push(`Set ${U.fmtTime(us.start)}`);
+      if (d.times.curfew) keyTimes.push(`Curfew ${U.fmtTime(d.times.curfew)}`);
+      const dt = U.parseDate(d.date);
+      const cls = ['day-row', 'type-' + d.type, d.date === today ? 'is-today' : '', d.date < today ? 'is-past' : ''].join(' ');
+      return `
+      <a class="${cls}" href="#/day/${d.id}">
+        <div class="dr-date">
+          <span class="dow">${dt.toLocaleDateString(undefined, { weekday: 'short' })}</span>
+          <span class="dnum">${dt.getDate()}</span>
+          <span class="mon">${dt.toLocaleDateString(undefined, { month: 'short' })}</span>
+        </div>
+        <div class="dr-main">
+          <div class="dr-city">${e(d.city) || '<span class="muted">City TBA</span>'}</div>
+          <div class="dr-venue">${d.type === 'show' ? (e(d.venue.name) || '<span class="muted">Venue TBA</span>') : DaySheet.TYPE_LABEL[d.type]}</div>
+          ${keyTimes.length ? `<div class="dr-times">${e(keyTimes.join(' · '))}</div>` : ''}
+        </div>
+        <div class="dr-side"><span class="badge badge-${d.type}">${d.type === 'show' ? 'Show' : d.type === 'travel' ? 'Travel' : 'Off'}</span><span class="dr-n">#${i + 1}</span></div>
+      </a>`;
+    }).join('');
+
+    return `
+    <section class="hero">
+      <input class="hero-title" data-tbind="name" value="${e(tour.name)}" aria-label="Tour name">
+      <div class="hero-sub">${e(range)}</div>
+      <div class="stats">
+        <div><strong>${days.length}</strong><span>Dates</span></div>
+        <div><strong>${shows}</strong><span>Shows</span></div>
+        <div><strong id="tour-miles">—</strong><span>${Store.settings().units === 'km' ? 'Km' : 'Miles'}</span></div>
+        <div><strong>${U.money(spent)}</strong><span>Spent</span></div>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="card-h"><h2>Route</h2><span id="tour-route-note" class="muted small"></span></div>
+      <div id="tourmap" class="map map-lg"></div>
+    </section>
+
+    <section class="card">
+      <div class="card-h"><h2>Add Dates</h2></div>
+      <form class="add-day" data-form="add-day">
+        <label class="fld"><span>Date</span><input type="date" name="date" value="${nextDate}" required></label>
+        <label class="fld"><span>Through (optional)</span><input type="date" name="end"></label>
+        <label class="fld"><span>Type</span>
+          <select name="type"><option value="show">Show</option><option value="travel">Travel</option><option value="off">Day off</option></select></label>
+        <label class="fld"><span>City</span><input name="city" placeholder="Chicago, IL"></label>
+        <label class="fld"><span>Venue</span><input name="venue" placeholder="Venue name"></label>
+        <button class="btn btn-primary" type="submit">Add</button>
+      </form>
+    </section>
+
+    <section class="day-list">
+      ${rows || '<div class="empty">Add your first date above. Each date gets its own day page with schedule, contacts, directions and expenses.</div>'}
+    </section>
+    ${days.length ? `<div class="row-actions"><a class="btn" href="#/print-all">Print all day sheets</a></div>` : ''}`;
+  }
+
+  /* ---------- Day ---------- */
+  function scheduleSection(day) {
+    return `
+      <div class="grid4">
+        ${timeField('Load In', 'times.loadIn', day.times.loadIn)}
+        ${timeField('Sound Check', 'times.soundcheck', day.times.soundcheck)}
+        ${timeField('Doors', 'times.doors', day.times.doors)}
+        ${timeField('Curfew', 'times.curfew', day.times.curfew)}
+      </div>
+      <div class="sub-h">Other items <span class="muted small">(lobby call, interview, dinner, bus call…)</span></div>
+      <div class="list">
+        ${day.schedule.map((s, i) => `
+        <div class="lrow lrow-sched">
+          <input type="time" data-bind="schedule.${i}.time" value="${e(s.time)}" aria-label="Time">
+          <input data-bind="schedule.${i}.label" value="${e(s.label)}" placeholder="What's happening">
+          <button class="x" data-act="del" data-list="schedule" data-i="${i}" aria-label="Remove">×</button>
+        </div>`).join('')}
+      </div>
+      <button class="btn btn-sm" data-act="add" data-list="schedule">+ Add item</button>`;
+  }
+
+  function setsSection(day) {
+    return `
+      <div class="list">
+        ${day.sets.map((s, i) => `
+        <div class="lrow lrow-set ${s.us ? 'is-us' : ''}">
+          <input data-bind="sets.${i}.band" value="${e(s.band)}" placeholder="Band" list="dl-band">
+          <input type="time" data-bind="sets.${i}.start" value="${e(s.start)}" aria-label="Start">
+          <input type="time" data-bind="sets.${i}.end" value="${e(s.end)}" aria-label="End">
+          <label class="chk" title="This is us"><input type="checkbox" data-bind="sets.${i}.us" ${s.us ? 'checked' : ''}> Us</label>
+          <button class="x" data-act="del" data-list="sets" data-i="${i}" aria-label="Remove">×</button>
+        </div>`).join('')}
+      </div>
+      <div class="btn-row">
+        <button class="btn btn-sm" data-act="add" data-list="sets">+ Add band</button>
+        ${day.sets.some((s) => s.us) ? '' : `<button class="btn btn-sm" data-act="add-us">+ Add ${e(Store.settings().bandName)}</button>`}
+      </div>`;
+  }
+
+  function contactsSection(day) {
+    return `
+      <div class="list">
+        ${day.contacts.map((c, i) => `
+        <div class="lrow lrow-contact">
+          <input data-bind="contacts.${i}.role" value="${e(c.role)}" placeholder="Role" list="dl-role">
+          <input data-bind="contacts.${i}.name" value="${e(c.name)}" placeholder="Name">
+          <input type="tel" data-bind="contacts.${i}.phone" value="${e(c.phone)}" placeholder="Phone">
+          <input type="email" data-bind="contacts.${i}.email" value="${e(c.email)}" placeholder="Email">
+          <div class="quick">
+            ${c.phone ? `<a class="btn btn-sm" href="${U.telHref(c.phone)}">Call</a><a class="btn btn-sm" href="sms:${e(c.phone.replace(/[^\d+]/g, ''))}">Text</a>` : ''}
+            ${c.email ? `<a class="btn btn-sm" href="mailto:${e(c.email)}">Email</a>` : ''}
+          </div>
+          <button class="x" data-act="del" data-list="contacts" data-i="${i}" aria-label="Remove">×</button>
+        </div>`).join('')}
+      </div>
+      <div class="btn-row">
+        <button class="btn btn-sm" data-act="add" data-list="contacts">+ Add contact</button>
+        ${Store.previousStop(day) || Store.days().some((d) => d.id !== day.id && d.contacts.length) ? '<button class="btn btn-sm" data-act="copy-contacts">Copy from previous day</button>' : ''}
+      </div>`;
+  }
+
+  function expensesSection(day) {
+    const total = day.expenses.reduce((a, x) => a + (Number(x.amount) || 0), 0);
+    const now = new Date();
+    return `
+      <form class="exp-add" data-form="add-exp">
+        <input type="time" name="time" value="${U.pad(now.getHours())}:${U.pad(now.getMinutes())}" aria-label="Time">
+        <input name="category" placeholder="Category" list="dl-cat" required>
+        <input name="description" placeholder="What for">
+        <input name="amount" type="number" step="0.01" inputmode="decimal" placeholder="0.00" required aria-label="Amount">
+        <input name="paidBy" placeholder="Paid by" list="dl-members">
+        <button class="btn btn-primary btn-sm" type="submit">Add</button>
+      </form>
+      <div class="list">
+        ${day.expenses.map((x, i) => `
+        <div class="lrow lrow-exp">
+          <input type="time" data-bind="expenses.${i}.time" value="${e(x.time)}" aria-label="Time">
+          <input data-bind="expenses.${i}.category" value="${e(x.category)}" list="dl-cat" placeholder="Category">
+          <input data-bind="expenses.${i}.description" value="${e(x.description)}" placeholder="What for">
+          <input type="number" step="0.01" inputmode="decimal" data-bind="expenses.${i}.amount" value="${e(x.amount)}" aria-label="Amount">
+          <input data-bind="expenses.${i}.paidBy" value="${e(x.paidBy)}" list="dl-members" placeholder="Paid by">
+          <button class="x" data-act="del" data-list="expenses" data-i="${i}" aria-label="Remove">×</button>
+        </div>`).join('')}
+      </div>
+      <div class="exp-total">Day total <strong id="exp-total">${U.money(total)}</strong></div>`;
+  }
+
+  function travelSection(day) {
+    const prev = Store.previousStop(day);
+    const v = day.venue, h = day.hotel;
+    const venuePt = v.lat != null ? v : (v.address ? { address: v.address } : null);
+    const hotelPt = h.lat != null ? h : (h.address ? { address: h.address } : null);
+    const links = (from, to, label) => {
+      if (!to) return '';
+      const L = Maps.directionLinks(from, to);
+      return `<div class="dir-row"><span class="dir-label">${label}</span>
+        <a class="btn btn-sm" target="_blank" rel="noopener" href="${e(L.google)}">Google</a>
+        <a class="btn btn-sm" target="_blank" rel="noopener" href="${e(L.apple)}">Apple</a>
+        ${L.waze ? `<a class="btn btn-sm" target="_blank" rel="noopener" href="${e(L.waze)}">Waze</a>` : ''}</div>`;
+    };
+    return `
+      <div id="route-summary" class="route-summary">${routeSummaryHTML(day, prev)}</div>
+      <div id="daymap" class="map"></div>
+      <div class="dirs">
+        ${links(prev, venuePt, prev ? `${e(prev.label || 'Previous stop')} → Venue` : 'To venue')}
+        ${links(venuePt, hotelPt, 'Venue → Lodging')}
+      </div>`;
+  }
+
+  function routeSummaryHTML(day, prev) {
+    if (!prev) return '<span class="muted">First stop of the tour — add a venue address to see it on the map.</span>';
+    if (day.venue.lat == null) return `<span class="muted">Coming from ${e(prev.label || 'previous stop')}. Add the venue address to get drive time.</span>`;
+    const r = day.route && day.route.key === U.routeKey(prev, day.venue) ? day.route : null;
+    if (r && r.distance) return `From <strong>${e(prev.label || 'previous stop')}</strong>: <strong>${U.fmtDistance(r.distance)}</strong> · about <strong>${U.fmtDuration(r.duration)}</strong> driving`;
+    return `From <strong>${e(prev.label || 'previous stop')}</strong> · calculating drive…`;
+  }
+
+  function card(title, section, body, extra = '') {
+    return `<section class="card" id="sec-${section}"><div class="card-h"><h2>${title}</h2>${extra}</div><div data-section="${section}">${body}</div></section>`;
+  }
+
+  function day(d) {
+    const days = Store.days();
+    const i = days.findIndex((x) => x.id === d.id);
+    const prev = days[i - 1], next = days[i + 1];
+    const v = d.venue, h = d.hotel;
+    const tl = DaySheet.timeline(d);
+    const isShow = d.type === 'show';
+
+    return `
+    ${datalists()}
+    <div class="daynav">
+      ${prev ? `<a class="btn btn-ghost" href="#/day/${prev.id}" aria-label="Previous day">‹ ${e(U.fmtDate(prev.date, { month: 'short', day: 'numeric' }))}</a>` : '<span></span>'}
+      <div class="daynav-mid">
+        <div class="daynav-n">Day ${i + 1} of ${days.length}</div>
+        <div class="daynav-date">${e(U.fmtDate(d.date, { weekday: 'long', month: 'short', day: 'numeric' }))}</div>
+      </div>
+      ${next ? `<a class="btn btn-ghost" href="#/day/${next.id}" aria-label="Next day">${e(U.fmtDate(next.date, { month: 'short', day: 'numeric' }))} ›</a>` : '<span></span>'}
+    </div>
+
+    <section class="day-hero type-${d.type}">
+      <div class="day-hero-main">
+        <h1 id="day-title">${e(d.city) || 'City TBA'}</h1>
+        <div class="day-hero-venue" id="day-venue">${e(v.name)}</div>
+      </div>
+      <div class="day-hero-actions">
+        <a class="btn btn-primary" href="#/print/${d.id}">Print day sheet</a>
+      </div>
+    </section>
+
+    <div class="day-grid">
+      <div class="col">
+        ${card('Running Order', 'timeline', timelineHTML(tl))}
+        ${card('Schedule', 'schedule', scheduleSection(d))}
+        ${isShow ? card('Set Times', 'sets', setsSection(d)) : ''}
+        ${card('Day of Show Contacts', 'contacts', contactsSection(d))}
+        ${card('Expenses', 'expenses', expensesSection(d))}
+      </div>
+      <div class="col">
+        ${card('Show Info', 'info', `
+          <div class="grid2">
+            <label class="fld"><span>Date</span><input type="date" data-bind="date" value="${e(d.date)}"></label>
+            <label class="fld"><span>Type</span><select data-bind="type">
+              ${['show', 'travel', 'off'].map((t) => `<option value="${t}" ${d.type === t ? 'selected' : ''}>${DaySheet.TYPE_LABEL[t]}</option>`).join('')}</select></label>
+          </div>
+          ${field('City', 'city', d.city, 'placeholder="Chicago, IL"')}
+          ${field(isShow ? 'Venue' : 'Destination', 'venue.name', v.name)}
+          <div class="fld-with-btn">
+            ${field('Address', 'venue.address', v.address, 'placeholder="Street, city, state"')}
+            <button class="btn btn-sm" data-act="locate" data-what="venue">${v.lat != null ? 'Re-locate' : 'Find on map'}</button>
+          </div>
+          <div class="geo-status small muted" id="geo-venue">${v.lat != null ? '📍 On the map' : ''}</div>
+          <div class="grid3">
+            ${field('Venue phone', 'venue.phone', v.phone, 'type="tel"')}
+            ${field('Capacity', 'venue.capacity', v.capacity)}
+            ${field('Ages', 'venue.ages', v.ages, 'placeholder="21+ / All ages"')}
+          </div>`)}
+        ${card('Directions', 'travel', travelSection(d))}
+        ${card('Lodging', 'hotel', `
+          ${field('Hotel / Where we sleep', 'hotel.name', h.name)}
+          <div class="fld-with-btn">
+            ${field('Address', 'hotel.address', h.address)}
+            <button class="btn btn-sm" data-act="locate" data-what="hotel">${h.lat != null ? 'Re-locate' : 'Find on map'}</button>
+          </div>
+          <div class="geo-status small muted" id="geo-hotel">${h.lat != null ? '📍 On the map' : ''}</div>
+          <div class="grid3">
+            ${field('Phone', 'hotel.phone', h.phone, 'type="tel"')}
+            ${field('Confirmation #', 'hotel.confirmation', h.confirmation)}
+            ${timeField('Check-in', 'hotel.checkIn', h.checkIn)}
+          </div>`)}
+        ${card('Notes', 'notes', `<textarea data-bind="notes" rows="6" placeholder="Parking, load-in door, hospitality, guarantee / settlement, merch split, guest list, wifi…">${e(d.notes)}</textarea>`)}
+      </div>
+    </div>
+
+    <div class="danger-zone">
+      <button class="btn btn-danger btn-sm" data-act="delete-day">Delete this date</button>
+    </div>`;
+  }
+
+  function timelineHTML(tl) {
+    if (!tl.length) return '<div class="muted">Add times below and they\'ll line up here in order.</div>';
+    return `<ol class="timeline">${tl.map((i) => `
+      <li class="tl-${i.kind}">
+        <span class="tl-time">${e(U.fmtTime(i.time)) || '—'}</span>
+        <span class="tl-label">${i.kind.startsWith('set') ? '<span class="tag">SET</span>' : ''}${e(i.label)}${i.endText ? `<span class="muted">${e(i.endText)}</span>` : ''}</span>
+      </li>`).join('')}</ol>`;
+  }
+
+  /* ---------- Expenses report ---------- */
+  function expenses() {
+    const days = Store.days();
+    const all = [];
+    days.forEach((d) => d.expenses.forEach((x) => all.push({ ...x, day: d })));
+    const total = all.reduce((a, x) => a + (Number(x.amount) || 0), 0);
+    const group = (key) => {
+      const m = {};
+      all.forEach((x) => { const k = (x[key] || '').trim() || '—'; m[k] = (m[k] || 0) + (Number(x.amount) || 0); });
+      return Object.entries(m).sort((a, b) => b[1] - a[1]);
+    };
+    const bars = (rows) => rows.map(([k, v]) => `
+      <div class="bar-row"><span class="bar-k">${e(k)}</span>
+        <span class="bar"><span style="width:${total ? Math.max(2, (v / total) * 100) : 0}%"></span></span>
+        <span class="bar-v">${U.money(v)}</span></div>`).join('');
+    const showDays = days.filter((d) => d.expenses.length).length;
+
+    return `
+    <section class="hero">
+      <h1 class="hero-title-static">Expenses</h1>
+      <div class="hero-sub">${e(Store.tour().name)}</div>
+      <div class="stats">
+        <div><strong>${U.money(total)}</strong><span>Total</span></div>
+        <div><strong>${all.length}</strong><span>Receipts</span></div>
+        <div><strong>${U.money(showDays ? total / showDays : 0)}</strong><span>Avg / day</span></div>
+      </div>
+    </section>
+    ${all.length ? `
+    <div class="day-grid">
+      <section class="card"><div class="card-h"><h2>By Category</h2></div>${bars(group('category'))}</section>
+      <section class="card"><div class="card-h"><h2>By Who Paid</h2></div>${bars(group('paidBy'))}</section>
+    </div>
+    <section class="card">
+      <div class="card-h"><h2>All Expenses</h2><button class="btn btn-sm" data-act="export-csv">Export CSV</button></div>
+      <div class="table-wrap"><table class="tbl">
+        <thead><tr><th>Date</th><th>Time</th><th>City</th><th>Category</th><th>Description</th><th>Paid by</th><th class="amt">Amount</th></tr></thead>
+        <tbody>${all.map((x) => `<tr>
+          <td><a href="#/day/${x.day.id}">${e(U.fmtDate(x.day.date))}</a></td><td>${e(U.fmtTime(x.time))}</td><td>${e(x.day.city)}</td>
+          <td>${e(x.category)}</td><td>${e(x.description)}</td><td>${e(x.paidBy)}</td><td class="amt">${U.money(x.amount)}</td></tr>`).join('')}
+        </tbody>
+        <tfoot><tr><td colspan="6">Total</td><td class="amt">${U.money(total)}</td></tr></tfoot>
+      </table></div>
+    </section>` : '<div class="empty">No expenses yet. Log them from each day page as you go — gas, food, tolls, whatever.</div>'}`;
+  }
+
+  /* ---------- Tours / settings / backup ---------- */
+  function tours() {
+    const s = Store.settings();
+    const cur = Store.tour();
+    return `
+    <section class="hero"><h1 class="hero-title-static">Tours &amp; Settings</h1></section>
+    <section class="card">
+      <div class="card-h"><h2>Tours</h2></div>
+      <div class="tour-list">
+        ${Store.tours().map((t) => `
+        <div class="tour-item ${t.id === cur.id ? 'is-current' : ''}">
+          <div><strong>${e(t.name)}</strong><div class="small muted">${t.days.length} dates${t.days.length ? ' · ' + e(U.fmtDate([...t.days].sort((a, b) => a.date.localeCompare(b.date))[0].date, { month: 'short', day: 'numeric', year: 'numeric' })) : ''}</div></div>
+          <div class="btn-row">
+            ${t.id === cur.id ? '<span class="badge badge-show">Current</span>' : `<button class="btn btn-sm" data-act="switch-tour" data-id="${t.id}">Open</button>`}
+            <button class="btn btn-sm btn-danger" data-act="delete-tour" data-id="${t.id}">Delete</button>
+          </div>
+        </div>`).join('')}
+      </div>
+      <form class="inline-form" data-form="new-tour">
+        <input name="name" placeholder="New tour name (e.g. Spring 2027 Midwest)" required>
+        <button class="btn btn-primary btn-sm" type="submit">Create tour</button>
+      </form>
+    </section>
+
+    <section class="card">
+      <div class="card-h"><h2>Settings</h2></div>
+      <div class="grid2">
+        <label class="fld"><span>Band name</span><input data-sbind="bandName" value="${e(s.bandName)}"></label>
+        <label class="fld"><span>Band / crew (for "paid by")</span><input data-sbind="members" value="${e(s.members)}" placeholder="Mike, Sam, Jo"></label>
+        <label class="fld"><span>Clock</span><select data-sbind="clock"><option value="12" ${s.clock === '12' ? 'selected' : ''}>12-hour (9:30 PM)</option><option value="24" ${s.clock === '24' ? 'selected' : ''}>24-hour (21:30)</option></select></label>
+        <label class="fld"><span>Distance</span><select data-sbind="units"><option value="mi" ${s.units === 'mi' ? 'selected' : ''}>Miles</option><option value="km" ${s.units === 'km' ? 'selected' : ''}>Kilometers</option></select></label>
+        <label class="fld"><span>Currency symbol</span><input data-sbind="currency" value="${e(s.currency)}" maxlength="4"></label>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="card-h"><h2>Backup &amp; Share</h2></div>
+      <p class="muted">Tour data is saved on this device. Export a backup file to keep it safe or send it to the rest of the band, then import it on their phone.</p>
+      <div class="btn-row">
+        <button class="btn" data-act="export">Export backup</button>
+        <label class="btn">Import (replace)<input type="file" accept=".json,application/json" data-act="import" data-mode="replace" hidden></label>
+        <label class="btn">Import (merge tours)<input type="file" accept=".json,application/json" data-act="import" data-mode="merge" hidden></label>
+      </div>
+    </section>`;
+  }
+
+  /* ---------- Print ---------- */
+  function print(daysToPrint, withExpenses) {
+    return `
+    <div class="print-toolbar no-print">
+      <a class="btn btn-ghost" href="${daysToPrint.length === 1 ? '#/day/' + daysToPrint[0].id : '#/'}">‹ Back</a>
+      <label class="chk"><input type="checkbox" data-act="toggle-exp" ${withExpenses ? 'checked' : ''}> Include expenses</label>
+      <button class="btn btn-primary" data-act="do-print">Print${daysToPrint.length > 1 ? ` ${daysToPrint.length} sheets` : ''}</button>
+    </div>
+    <div class="sheets">${daysToPrint.map((d) => DaySheet.sheet(d, { expenses: withExpenses })).join('')}</div>`;
+  }
+
+  window.Views = {
+    overview, day, expenses, tours, print,
+    sections: { schedule: scheduleSection, sets: setsSection, contacts: contactsSection, expenses: expensesSection, travel: travelSection },
+    timelineHTML, routeSummaryHTML,
+  };
+})();

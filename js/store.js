@@ -1,0 +1,143 @@
+/* Data layer. Everything lives in localStorage on this device; use Tours > Backup to move it. */
+(function () {
+  const KEY = 'rematch-tour-v1';
+
+  const DEFAULT_SETTINGS = {
+    bandName: 'Rematch',
+    clock: '12',        // '12' | '24'
+    units: 'mi',        // 'mi' | 'km'
+    currency: '$',
+    members: '',        // comma-separated, used for "paid by"
+  };
+
+  function blankTour(name) {
+    return { id: U.uid(), name: name || 'New Tour', days: [], createdAt: Date.now() };
+  }
+
+  function blankDay(date, type) {
+    return {
+      id: U.uid(),
+      date,
+      type: type || 'show',          // show | travel | off
+      city: '',
+      venue: { name: '', address: '', phone: '', capacity: '', ages: '', lat: null, lng: null },
+      times: { loadIn: '', soundcheck: '', doors: '', curfew: '' },
+      schedule: [],                  // [{id, time, label}]
+      sets: [],                      // [{id, band, start, end, us}]
+      contacts: [],                  // [{id, role, name, phone, email}]
+      hotel: { name: '', address: '', phone: '', confirmation: '', checkIn: '', lat: null, lng: null },
+      expenses: [],                  // [{id, time, category, description, amount, paidBy}]
+      notes: '',
+      route: null,                   // cached {key, fromLabel, distance, duration}
+    };
+  }
+
+  function normalizeDay(d) {
+    const base = blankDay(d.date, d.type);
+    const out = Object.assign(base, d);
+    out.venue = Object.assign(blankDay().venue, d.venue || {});
+    out.hotel = Object.assign(blankDay().hotel, d.hotel || {});
+    out.times = Object.assign(blankDay().times, d.times || {});
+    ['schedule', 'sets', 'contacts', 'expenses'].forEach((k) => { if (!Array.isArray(out[k])) out[k] = []; });
+    return out;
+  }
+
+  function normalize(s) {
+    if (!s || !Array.isArray(s.tours)) s = { tours: [] };
+    s.settings = Object.assign({}, DEFAULT_SETTINGS, s.settings || {});
+    s.tours.forEach((t) => { t.days = (t.days || []).map(normalizeDay); });
+    if (!s.tours.length) s.tours.push(blankTour('Rematch Tour'));
+    if (!s.tours.find((t) => t.id === s.currentTourId)) s.currentTourId = s.tours[0].id;
+    return s;
+  }
+
+  function load() {
+    try { return normalize(JSON.parse(localStorage.getItem(KEY))); }
+    catch (e) { return normalize(null); }
+  }
+
+  let state = load();
+
+  const persist = () => {
+    try { localStorage.setItem(KEY, JSON.stringify(state)); }
+    catch (e) { U.toast('Could not save — storage full?'); }
+  };
+  const persistSoon = U.debounce(persist, 250);
+
+  const Store = {
+    blankDay,
+
+    save(now) { now ? persist() : persistSoon(); },
+    flush() { persist(); },
+
+    settings() { return state.settings; },
+    tours() { return state.tours; },
+    tour() { return state.tours.find((t) => t.id === state.currentTourId); },
+    setTour(id) { state.currentTourId = id; persist(); },
+
+    addTour(name) {
+      const t = blankTour(name);
+      state.tours.push(t);
+      state.currentTourId = t.id;
+      persist();
+      return t;
+    },
+    deleteTour(id) {
+      state.tours = state.tours.filter((t) => t.id !== id);
+      state = normalize(state);
+      persist();
+    },
+
+    days() {
+      return [...Store.tour().days].sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
+    },
+    day(id) {
+      for (const t of state.tours) {
+        const d = t.days.find((x) => x.id === id);
+        if (d) { if (t.id !== state.currentTourId) state.currentTourId = t.id; return d; }
+      }
+      return null;
+    },
+    addDay(date, type) {
+      const d = blankDay(date, type);
+      Store.tour().days.push(d);
+      persist();
+      return d;
+    },
+    deleteDay(id) {
+      const t = Store.tour();
+      t.days = t.days.filter((d) => d.id !== id);
+      persist();
+    },
+    // The stop before this day (last place we slept or played), for directions.
+    previousStop(day) {
+      const days = Store.days();
+      const i = days.findIndex((d) => d.id === day.id);
+      for (let j = i - 1; j >= 0; j--) {
+        const p = days[j];
+        if (p.hotel.lat != null) return { lat: p.hotel.lat, lng: p.hotel.lng, label: p.hotel.name || p.hotel.address, address: p.hotel.address, day: p };
+        if (p.venue.lat != null) return { lat: p.venue.lat, lng: p.venue.lng, label: (p.venue.name || p.city), address: p.venue.address, day: p };
+      }
+      return null;
+    },
+
+    exportJSON() { return JSON.stringify({ app: 'rematch-tour', version: 1, exportedAt: new Date().toISOString(), ...state }, null, 2); },
+    importJSON(text, mode) {
+      const incoming = normalize(JSON.parse(text));
+      if (mode === 'merge') {
+        incoming.tours.forEach((t) => {
+          const i = state.tours.findIndex((x) => x.id === t.id);
+          if (i >= 0) state.tours[i] = t; else state.tours.push(t);
+        });
+      } else {
+        state = incoming;
+      }
+      state = normalize(state);
+      persist();
+    },
+  };
+
+  window.Store = Store;
+  window.addEventListener('beforeunload', persist);
+  document.addEventListener('visibilitychange', () => { if (document.hidden) persist(); });
+})();
