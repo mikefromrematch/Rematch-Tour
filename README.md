@@ -19,6 +19,20 @@ It's a static web app with no build step and no account. It works on phones and 
 - **Day sheets.** Print one clean black-and-white sheet per show, or print every sheet for the tour at once. Expenses can be included or left off.
 - **Backup and share.** Export the whole tour to a file and import it on another phone.
 
+## Download the app
+
+Mac and Windows installers are on the [Releases page](https://github.com/mikefromrematch/Rematch-Tour/releases).
+
+- **Mac:** open the `.dmg` and drag **Rematch Tour** into Applications. Pick `arm64` for Apple Silicon (M1–M4) or `x64` for Intel Macs. The app isn't signed with an Apple certificate yet, so the first time you open it macOS may say it "can't be opened" or "is damaged". Open Terminal and run:
+  `xattr -cr "/Applications/Rematch Tour.app"`
+  Then open it normally.
+- **Windows:** run the `.exe` installer. If SmartScreen says "Windows protected your PC", click **More info → Run anyway**.
+- **iPhone / Android:** open the website in Safari or Chrome and choose **Add to Home Screen**. It installs like an app and works without signal.
+
+The desktop app keeps its own data, separate from the browser. Move tours between them with **Tours → Export backup / Import**.
+
+**Making a new release:** bump `version` in `desktop/package.json`, then push a matching tag, e.g. `git tag v1.0.1 && git push origin v1.0.1`. GitHub Actions builds both installers and puts them on a draft release. Open the draft and click **Publish**.
+
 ## Running it
 
 **GitHub Pages (recommended).** In the repo, go to *Settings → Pages* and set *Source* to **GitHub Actions**. Every push to `main` then deploys automatically to `https://mikefromrematch.github.io/Rematch-Tour/`. Open that page on your phone and choose *Add to Home Screen*.
@@ -44,4 +58,5 @@ js/daysheet.js      running order and printable day sheet
 js/views.js         screens
 js/app.js           routing and event handling
 sw.js               offline caching
+desktop/            Mac/Windows app (Electron) that wraps the same web app
 ```
