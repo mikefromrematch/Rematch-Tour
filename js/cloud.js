@@ -246,7 +246,8 @@
       }
       if (!t.cloud) { t.cloud = true; t.syncHashes = t.syncHashes || {}; }
       if (applyMeta(t, data)) changed = true;
-      watchDays(t.id);
+      // Wait until the server has the tour before asking for its days (the rules check membership).
+      if (!doc.metadata.hasPendingWrites) watchDays(t.id);
     });
     if (!snap.metadata.fromCache) {
       // Tours we had but no longer see: deleted by the owner, or we were removed.
@@ -288,13 +289,23 @@
     return true;
   }
 
+  const retries = {};
   function watchDays(tourId) {
     if (sync.days[tourId]) return;
     const { fs, db } = Cloud.f;
     const st = { ready: false, unsub: null };
     sync.days[tourId] = st;
-    st.unsub = fs.onSnapshot(fs.collection(db, 'tours', tourId, 'days'), (snap) => onDaysSnap(tourId, snap, st),
-      (e) => { if (!/permission-denied/.test(e.code || '')) setStatus('error', friendly(e)); });
+    st.unsub = fs.onSnapshot(fs.collection(db, 'tours', tourId, 'days'), (snap) => onDaysSnap(tourId, snap, st), (e) => {
+      // A refused listener stops for good; start a fresh one shortly (e.g. tour was still being created).
+      if (sync.days[tourId] === st) delete sync.days[tourId];
+      const tries = (retries[tourId] = (retries[tourId] || 0) + 1);
+      if (/permission-denied/.test(e.code || '')) {
+        if (tries < 6) setTimeout(() => { if (Cloud.state === 'signed-in' && Store.ownTour(tourId)) watchDays(tourId); }, 1500 * tries);
+      } else {
+        setStatus('error', friendly(e));
+        setTimeout(() => { if (Cloud.state === 'signed-in' && Store.ownTour(tourId)) watchDays(tourId); }, 5000);
+      }
+    });
   }
 
   function replaceInPlace(local, remote) {
@@ -327,6 +338,7 @@
   function onDaysSnap(tourId, snap, st) {
     const t = Store.ownTour(tourId);
     if (!t) return;
+    retries[tourId] = 0;
     t.syncHashes = t.syncHashes || {};
     const changed = [];
     if (!st.ready) {
@@ -437,7 +449,6 @@
     // Let any band member update a live link this device already made.
     if (t.live) fs.updateDoc(fs.doc(db, 'liveTours', t.live.id), { tourId: t.id }).catch(() => {});
     Store.saveQuiet();
-    watchDays(t.id);
     emit('change', { tours: true });
   }
 
