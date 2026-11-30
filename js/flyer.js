@@ -59,7 +59,8 @@
       `Today is ${today}. This is a flyer or poster for a band's tour.`,
       'List every show/date printed on it, in order.',
       'Rules:',
-      '- date: YYYY-MM-DD. If the year is not printed and a weekday is, pick the year (this year or later) in which that date falls on that weekday. If neither is printed, use the next occurrence on or after today.',
+      '- date: YYYY-MM-DD. If the year is printed, use it. If not, the show is upcoming: use the next occurrence of that month/day on or after today (never a past date).',
+      '- yearPrinted: true only if a year is actually printed on the flyer for that date or for the whole tour.',
       '- printedWeekday: the weekday exactly as printed (e.g. "FRI"), or empty if none.',
       '- city: the city name only. state: the 2-letter US state or Canadian province code; infer it from the city if not printed. country: only if outside the US.',
       '- venue: only the venue name. Put anything else for that date (support acts, "w/ special guests", "sold out", "all ages", ticket info, times) in notes.',
@@ -77,13 +78,14 @@
             properties: {
               date: S.string({ description: 'YYYY-MM-DD' }),
               printedWeekday: S.string(),
+              yearPrinted: S.boolean(),
               city: S.string(),
               state: S.string(),
               country: S.string(),
               venue: S.string(),
               notes: S.string(),
             },
-            optionalProperties: ['printedWeekday', 'state', 'country', 'venue', 'notes'],
+            optionalProperties: ['printedWeekday', 'yearPrinted', 'state', 'country', 'venue', 'notes'],
           }),
         }),
       },
@@ -130,6 +132,13 @@
     return shows
       .filter((s) => /^\d{4}-\d{2}-\d{2}$/.test(s.date || ''))
       .map((s) => {
+        // No year on the flyer means an upcoming show: never land on a date that's already past.
+        let date = s.date;
+        if (!s.yearPrinted) {
+          const cutoff = U.addDays(U.today(), -2);
+          for (let i = 0; i < 3 && date < cutoff; i++) date = String(+date.slice(0, 4) + 1) + date.slice(4);
+        }
+        s = Object.assign({}, s, { date });
         const city = (s.city || '').trim();
         const region = (s.state || '').trim() || (s.country || '').trim();
         const printed = (s.printedWeekday || '').trim().slice(0, 3).toUpperCase();
