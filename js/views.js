@@ -250,9 +250,11 @@
         <div class="day-hero-venue" id="day-venue">${e(v.name)}</div>
       </div>
       <div class="day-hero-actions">
+        <label class="btn" title="Pick screenshots (or a PDF) of the advance email">Scan advance email<input type="file" accept="image/*,application/pdf" multiple data-act="advance" hidden></label>
         <a class="btn btn-primary" href="#/print/${d.id}">Print day sheet</a>
       </div>
     </section>
+    <div id="advance-host"></div>
 
     <div class="day-grid">
       <div class="col">
@@ -610,6 +612,66 @@
     </div>`;
   }
 
+  /* ---------- Advance email scan ---------- */
+  const ADV_GROUPS = [
+    ['times', 'Times'], ['sets', 'Set times'], ['schedule', 'Other schedule items'], ['contacts', 'Day of show contacts'],
+    ['venue', 'Venue'], ['hotel', 'Lodging'], ['notes', 'Notes'],
+  ];
+
+  function advRow(r) {
+    const cb = `<input type="checkbox" data-adv="include" data-i="${r.i}" ${r.include ? 'checked' : ''} aria-label="Include">`;
+    const inp = (k, v, attrs = '') => `<input data-adv="${k}" data-i="${r.i}" value="${e(v)}" ${attrs}>`;
+    const tm = (k, v, label) => `<input type="time" data-adv="${k}" data-i="${r.i}" value="${e(v)}" aria-label="${label}">`;
+    let body = '', meta = r.old || '';
+    if (r.k === 'field') {
+      body = `<span class="adv-lbl">${e(r.label)}</span>${r.kind === 'time' ? tm('value', r.value, r.label) : inp('value', r.value)}`;
+      meta = r.old ? `Replaces ${e(r.kind === 'time' ? U.fmtTime(r.old) : r.old)}. Tick to replace it.` : '';
+    } else if (r.k === 'set') {
+      body = `${inp('band', r.band, 'placeholder="Band"')}${tm('start', r.start, 'Start')}${tm('end', r.end, 'End')}${r.us ? '<span class="adv-us">Us</span>' : ''}`;
+      meta = r.old ? `Already listed at ${e(r.old)}. Tick to update.` : (r.match >= 0 ? 'Fills in times for a band already listed.' : '');
+    } else if (r.k === 'schedule') {
+      body = `${tm('time', r.time, 'Time')}${inp('label', r.label, 'placeholder="What\'s happening"')}`;
+    } else if (r.k === 'contact') {
+      body = `${inp('role', r.role, 'placeholder="Role"')}${inp('name', r.name, 'placeholder="Name"')}${inp('phone', r.phone, 'type="tel" placeholder="Phone"')}${inp('email', r.email, 'type="email" placeholder="Email"')}`;
+      meta = r.old ? e(r.old) + '.' : '';
+    } else if (r.k === 'note') {
+      body = inp('text', r.text);
+    }
+    return `<div class="adv-row adv-${r.k} ${r.include ? '' : 'is-off'}" data-row="${r.i}">${cb}<div class="adv-body">${body}</div>${meta ? `<div class="adv-meta">${meta}</div>` : ''}</div>`;
+  }
+
+  function advancePanel(a, day) {
+    if (!a) return '';
+    const thumbs = (a.previews || []).slice(0, 4).map((p) => `<img src="${p}" alt="Email screenshot" class="flyer-thumb">`).join('');
+    if (a.status === 'reading') {
+      return `<div class="flyer-panel"><div class="flyer-reading"><div class="adv-thumbs">${thumbs}</div>
+        <div><strong>Reading the email…</strong><div class="muted small">Pulling out times, set times, contacts and notes. This takes a few seconds.</div></div></div></div>`;
+    }
+    if (a.status === 'error') {
+      return `<div class="flyer-panel"><div class="flyer-error">${e(a.error)}</div>
+        <div class="btn-row"><button class="btn btn-sm" data-act="adv-cancel">Close</button></div></div>`;
+    }
+    const n = a.rows.filter((r) => r.include).length;
+    const groups = ADV_GROUPS.map(([g, title]) => {
+      const rs = a.rows.filter((r) => r.group === g);
+      return rs.length ? `<div class="adv-group"><h3>${title}</h3>${rs.map(advRow).join('')}</div>` : '';
+    }).join('');
+    return `<div class="flyer-panel adv-panel">
+      <div class="flyer-head">
+        <div class="adv-thumbs">${thumbs}</div>
+        <div><strong>${a.rows.length ? `Found ${a.rows.length} thing${a.rows.length === 1 ? '' : 's'} for this day` : 'Nothing new in that email'}</strong>
+          <div class="muted small">${a.rows.length ? 'Check them over and fix anything it misread. Unticked items are skipped. Anything that would replace what you already have starts unticked.' : 'Everything it found is already on this day, or it couldn\'t read the screenshots. Try clearer or full-length screenshots.'}</div>
+          ${a.emailDate ? `<div class="warn small">⚠ The email looks like it's for ${e(U.fmtDate(a.emailDate))}, but this page is ${e(U.fmtDate(day.date))}. Make sure you're on the right day.</div>` : ''}
+        </div>
+      </div>
+      ${groups}
+      <div class="btn-row">
+        ${a.rows.length ? `<button class="btn btn-primary" data-act="adv-apply" ${n ? '' : 'disabled'}>Add ${n} to this day</button>` : ''}
+        <button class="btn" data-act="adv-cancel">${a.rows.length ? 'Cancel' : 'Close'}</button>
+      </div>
+    </div>`;
+  }
+
   /* ---------- Print ---------- */
   function print(daysToPrint, withExpenses) {
     return `
@@ -623,7 +685,7 @@
 
   window.Views = {
     admin, account, membersCard, inviteNote, syncLine,
-    flyerPanel, flyerMeta,
+    flyerPanel, flyerMeta, advancePanel,
     link, dayRow, field, timeField, card, travelSection, timelineHTML,
     overview, day, expenses, tours, print,
     sections: { schedule: scheduleSection, sets: setsSection, contacts: contactsSection, expenses: expensesSection, travel: travelSection },

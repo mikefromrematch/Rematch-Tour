@@ -104,20 +104,20 @@
     return "Couldn't read the flyer (" + m.slice(0, 140) + ').';
   }
 
-  async function read(file) {
-    const part = await prepare(file);
+  // Send a prompt + files to Gemini and get JSON back. Shared with the advance-email reader.
+  async function ask(promptText, schemaFn, parts) {
     const { app, ai } = await loadAI();
     const aiInst = ai.getAI(app, { backend: new ai.GoogleAIBackend() });
+    const content = [{ text: promptText }].concat(parts.map((p) => ({ inlineData: { mimeType: p.mimeType, data: p.data } })));
     let lastErr;
     for (const model of MODELS) {
       try {
         const m = ai.getGenerativeModel(aiInst, {
           model,
-          generationConfig: { responseMimeType: 'application/json', responseSchema: schema(ai.Schema), temperature: 0 },
-        }, { timeout: model === MODELS[MODELS.length - 1] ? 60000 : 15000 });
-        const res = await m.generateContent([{ text: prompt() }, { inlineData: { mimeType: part.mimeType, data: part.data } }]);
-        const json = JSON.parse(res.response.text());
-        return { preview: part.preview, tourName: (json.tourName || '').trim(), shows: clean(json.shows || []) };
+          generationConfig: { responseMimeType: 'application/json', responseSchema: schemaFn(ai.Schema), temperature: 0 },
+        }, { timeout: model === MODELS[MODELS.length - 1] ? 60000 : 20000 });
+        const res = await m.generateContent(content);
+        return JSON.parse(res.response.text());
       } catch (e) {
         lastErr = e;
         // Only fall back for "busy / unavailable / retired model"; other errors won't improve.
@@ -125,6 +125,12 @@
       }
     }
     throw lastErr;
+  }
+
+  async function read(file) {
+    const part = await prepare(file);
+    const json = await ask(prompt(), schema, [part]);
+    return { preview: part.preview, tourName: (json.tourName || '').trim(), shows: clean(json.shows || []) };
   }
 
   const DOW = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'];
@@ -154,5 +160,5 @@
       .sort((a, b) => a.date.localeCompare(b.date));
   }
 
-  window.Flyer = { read, friendly };
+  window.Flyer = { read, friendly, ask, prepare };
 })();
