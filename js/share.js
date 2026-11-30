@@ -1,6 +1,6 @@
 /* What goes into a shared tour, and where share links point. */
 (function () {
-  const DEFAULT_BASE = 'https://mikefromrematch.github.io/Rematch-Tour/';
+  const DEFAULT_BASE = 'https://tm.rematchtheband.com/';
 
   // Drop empty values so links stay short; Store.setShared fills the blanks back in.
   function prune(v) {

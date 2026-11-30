@@ -4,7 +4,7 @@ const path = require('path');
 
 // OpenStreetMap services ask apps to identify themselves; file:// pages send no Referer.
 const IDENTITY = {
-  Referer: 'https://mikefromrematch.github.io/Rematch-Tour/',
+  Referer: 'https://tm.rematchtheband.com/',
   'User-Agent': 'RematchTour-Desktop/' + app.getVersion() + ' (+https://github.com/mikefromrematch/Rematch-Tour)',
 };
 const MAP_HOSTS = [

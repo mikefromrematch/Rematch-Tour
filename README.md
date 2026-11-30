@@ -20,6 +20,7 @@ It's a static web app with no build step and no account. It works on phones and 
 - **Expenses.** Log expenses as the day goes. The Expenses tab totals them by category and by who paid, and exports a CSV.
 - **Day sheets.** Print one clean black-and-white sheet per show, or print every sheet for the tour at once. Expenses can be included or left off.
 - **Live share link.** Tap **Share tour** to create a link for the band, crew, family, whoever. They get a read-only view of the dates, times, venues and directions, and it updates as soon as you change something. You choose whether contacts, notes, lodging, hotel confirmation numbers and expenses are included. **Stop sharing** turns the link off.
+- **Accounts and band access.** Sign in with Google or email (email only in the desktop app). Your tours are stored in your account and sync to every device you sign in on. That includes offline edits, which upload when you're back online. On **Tours → Band & Crew**, invite bandmates by email as editors. They join automatically when they sign in with that email. Only the owner can invite, remove people or delete the tour.
 - **Backup and share.** Export the whole tour to a file and import it on another phone.
 
 ## Download the app
@@ -37,6 +38,8 @@ The desktop app keeps its own data, separate from the browser. Move tours betwee
 **Making a new release:** bump `version` in `desktop/package.json`, then push a matching tag, e.g. `git tag v1.0.1 && git push origin v1.0.1`. GitHub Actions builds both installers and puts them on a draft release. Open the draft and click **Publish**.
 
 ## Running it
+
+**Live site:** https://tm.rematchtheband.com
 
 **GitHub Pages (recommended).** In the repo, go to *Settings → Pages* and set *Source* to **GitHub Actions**. Every push to `main` then deploys automatically to `https://mikefromrematch.github.io/Rematch-Tour/`. Open that page on your phone and choose *Add to Home Screen*.
 
@@ -70,7 +73,7 @@ To make links look like `tour.yourbandsite.com/#/live/…` instead of the github
 
 ## Where data lives
 
-Tour data is saved in the browser on each device (localStorage). Nothing is sent to a server unless you create a live share link, which uploads the shared parts of that one tour to Firebase. To share the tour with the band, use **Tours → Export backup** and import the file on the other phones. Export a backup now and then so you don't lose anything.
+Signed out, tour data is saved in the browser on each device (localStorage), and nothing is sent to a server unless you create a live share link. Signed in, tours are stored in Firebase (Firestore) under your account and shared only with the people you invite. See `firestore.rules` for exactly who can read and write what. To share the tour with the band, use **Tours → Export backup** and import the file on the other phones. Export a backup now and then so you don't lose anything.
 
 Maps use OpenStreetMap tiles. Venue and hotel suggestions come from Photon (komoot). Addresses are looked up with Nominatim and drive times come from the public OSRM router. All of these are free and need no API key, but they need a connection. Without signal, everything except the maps keeps working.
 
@@ -84,6 +87,7 @@ js/util.js          helpers (dates, times, money)
 js/store.js         data model and storage
 js/share.js         what a shared tour includes, link address
 js/live.js          live links via Firebase (publish + follow)
+js/cloud.js         accounts, cloud sync, band invites
 js/flyer.js         read tour dates from a flyer with Gemini
 js/liveviews.js     share panel and read-only viewer
 js/firebase-config.js  Firebase project settings
