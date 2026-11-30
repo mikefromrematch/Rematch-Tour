@@ -1,6 +1,7 @@
 /* Read tour dates off a flyer image/PDF with Gemini (via Firebase AI Logic). */
 (function () {
-  // Tried in order; the first is better, the second is a lighter fallback when it's busy.
+  // Tried in order; the first is better at messy lettering, the second is a fast fallback
+  // used when the first is busy or slower than 15 seconds.
   const MODELS = ['gemini-3.8-flash', 'gemini-3.5-flash-lite'];
   const MAX_SIDE = 2000;
   let aiMod = null;
@@ -111,14 +112,14 @@
         const m = ai.getGenerativeModel(aiInst, {
           model,
           generationConfig: { responseMimeType: 'application/json', responseSchema: schema(ai.Schema), temperature: 0 },
-        });
+        }, { timeout: model === MODELS[MODELS.length - 1] ? 60000 : 15000 });
         const res = await m.generateContent([{ text: prompt() }, { inlineData: { mimeType: part.mimeType, data: part.data } }]);
         const json = JSON.parse(res.response.text());
         return { preview: part.preview, tourName: (json.tourName || '').trim(), shows: clean(json.shows || []) };
       } catch (e) {
         lastErr = e;
         // Only fall back for "busy / unavailable / retired model"; other errors won't improve.
-        if (!/\b(500|503|404|429)\b|overloaded|high demand|no longer available|UNAVAILABLE/i.test(String(e.message))) break;
+        if (!/\b(500|503|504|404|429)\b|overloaded|high demand|no longer available|UNAVAILABLE|timed? ?out|abort/i.test(String(e.message))) break;
       }
     }
     throw lastErr;
