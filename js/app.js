@@ -114,6 +114,8 @@
       if (!d) { location.replace(Views.link('/')); return; }
       ctx.day = d;
       app.innerHTML = inViewer ? LiveViews.viewerDay(d, viewer.meta) : Views.day(d);
+      if (ctx.advance && ctx.advance.dayId !== d.id) ctx.advance = null;
+      if (!inViewer && ctx.advance) renderAdvance();
       mountDayMap(d);
     } else if (view === 'expenses') {
       app.innerHTML = Views.expenses();
@@ -326,6 +328,60 @@
     U.toast([added && `Added ${added} date${added === 1 ? '' : 's'}`, updated && `filled in ${updated}`].filter(Boolean).join(', ') || 'Nothing added');
     route();
     geocodeCities(touched.filter((d) => d.city && d.venue.lat == null));
+  }
+
+  /* ---------- Advance email scan (day page) ---------- */
+  function renderAdvance() {
+    const host = document.getElementById('advance-host');
+    if (host) host.innerHTML = ctx.day ? Views.advancePanel(ctx.advance, ctx.day) : '';
+  }
+
+  function refreshAdvanceButton() {
+    const a = ctx.advance;
+    const btn = app.querySelector('[data-act="adv-apply"]');
+    if (!a || !btn) return;
+    const n = a.rows.filter((r) => r.include).length;
+    btn.textContent = `Add ${n} to this day`;
+    btn.disabled = !n;
+  }
+
+  async function startAdvance(files) {
+    const d = ctx.day;
+    if (!d || !files.length) return;
+    if (files.length > Advance.MAX_FILES) U.toast(`Using the first ${Advance.MAX_FILES} screenshots`);
+    const a = { status: 'reading', dayId: d.id, previews: [], rows: [] };
+    a.previews = Array.from(files).filter((f) => f.type.startsWith('image/')).slice(0, 4).map((f) => URL.createObjectURL(f));
+    ctx.advance = a;
+    renderAdvance();
+    const host = document.getElementById('advance-host');
+    if (host) host.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    try {
+      const res = await Advance.read(files, d);
+      if (ctx.advance !== a) return;
+      a.previews.forEach((u) => URL.revokeObjectURL(u));
+      a.previews = res.previews;
+      const rv = Advance.review(d, res.data);
+      a.rows = rv.rows;
+      a.emailDate = rv.emailDate;
+      a.status = 'review';
+    } catch (e) {
+      if (ctx.advance !== a) return;
+      a.status = 'error';
+      a.error = Advance.friendly(e);
+    }
+    if (ctx.day && ctx.day.id === a.dayId) renderAdvance();
+  }
+
+  function applyAdvance() {
+    const a = ctx.advance, d = ctx.day;
+    if (!a || !d || d.id !== a.dayId) return;
+    const res = Advance.apply(d, a.rows);
+    Store.save(true);
+    ctx.advance = null;
+    ctx.keepScroll = true;
+    route();
+    U.toast(`Added ${res.count} item${res.count === 1 ? '' : 's'} from the email`);
+    res.relocate.forEach((what) => locate(what, true));
   }
 
   /* ---------- Share panel (owner) ---------- */
@@ -614,6 +670,11 @@
 
   app.addEventListener('input', (ev) => {
     const t = ev.target;
+    if (t.dataset.adv && ctx.advance && t.type !== 'checkbox') {
+      const r = ctx.advance.rows[+t.dataset.i];
+      if (r) r[t.dataset.adv] = t.value;
+      return;
+    }
     if (t.dataset.fl && ctx.flyer && t.type !== 'checkbox') {
       const r = ctx.flyer.rows[+t.dataset.i];
       if (r && (t.dataset.fl === 'city' || t.dataset.fl === 'venue')) r[t.dataset.fl] = t.value;
@@ -634,6 +695,23 @@
     const t = ev.target;
     if (t.dataset.act === 'import') return handleImport(t);
     if (t.dataset.act === 'toggle-exp') { ctx.printExp = t.checked; renderPrint(); return; }
+    if (t.dataset.act === 'advance') {
+      const files = Array.from(t.files || []);
+      t.value = '';
+      if (files.length) startAdvance(files);
+      return;
+    }
+    if (t.dataset.adv && ctx.advance) {
+      const r = ctx.advance.rows[+t.dataset.i];
+      if (!r) return;
+      if (t.type === 'checkbox') {
+        r.include = t.checked;
+        const row = app.querySelector(`.adv-row[data-row="${r.i}"]`);
+        if (row) row.classList.toggle('is-off', !r.include);
+        refreshAdvanceButton();
+      } else r[t.dataset.adv] = t.value;
+      return;
+    }
     if (t.dataset.act === 'flyer') {
       const file = t.files && t.files[0];
       t.value = '';
@@ -805,6 +883,8 @@
         break;
       case 'do-print': window.print(); break;
       case 'flyer-cancel': ctx.flyer = null; renderFlyer(); break;
+      case 'adv-cancel': ctx.advance = null; renderAdvance(); break;
+      case 'adv-apply': applyAdvance(); break;
       case 'flyer-add': addFlyerDates(); break;
       case 'toggle-share':
         ctx.shareOpen = !ctx.shareOpen;
