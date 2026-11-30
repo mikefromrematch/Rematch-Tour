@@ -100,6 +100,7 @@
   }
 
   function onUser(u) {
+    if (!Cloud.f) return; // boot() calls this again once connected
     if (!u || u.isAnonymous) {
       if (Cloud.user) stopSync();
       Cloud.user = null;
@@ -122,6 +123,7 @@
   }
 
   async function signInGoogle() {
+    await boot();
     const f = await Live.init();
     const { authM, auth } = f;
     const provider = new authM.GoogleAuthProvider();
@@ -143,6 +145,7 @@
   }
 
   async function signUpEmail(email, password, name) {
+    await boot();
     const f = await Live.init();
     const { authM, auth } = f;
     const cur = auth.currentUser;
@@ -158,22 +161,26 @@
   }
 
   async function signInEmail(email, password) {
+    await boot();
     const f = await Live.init();
     await f.authM.signInWithEmailAndPassword(f.auth, email, password);
   }
 
   async function resetPassword(email) {
+    await boot();
     const f = await Live.init();
     await f.authM.sendPasswordResetEmail(f.auth, email);
   }
 
   async function resendVerification() {
+    await boot();
     const f = await Live.init();
     await f.authM.sendEmailVerification(f.auth.currentUser);
   }
 
   // After clicking the link in the verification email.
   async function refreshVerified() {
+    await boot();
     const f = await Live.init();
     const u = f.auth.currentUser;
     if (!u) return false;
@@ -184,6 +191,7 @@
   }
 
   async function signOut() {
+    await boot();
     const f = await Live.init();
     stopSync();
     // Tours stay in the account; take them off this device.
