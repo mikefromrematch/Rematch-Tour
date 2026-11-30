@@ -14,6 +14,7 @@ It's a static web app with no build step and no account. It works on phones and 
   - venue info: address, phone, capacity, ages
   - lodging: address, phone, confirmation number, check-in time
   - notes for parking, settlement, guest list and similar
+- **Import from flyer.** In **Add Dates**, tap **Import from flyer** and pick a photo, screenshot or PDF of the tour flyer. AI (Google Gemini, through Firebase) reads the dates, cities and venues and shows them for you to check before anything is added. Dates already on the tour get their blanks filled in instead of being duplicated, and you're warned if a printed weekday doesn't match the date.
 - **Venue lookup.** Start typing a venue or hotel name and pick the right match from the list. That fills in the address and pins it on the map. If it isn't listed, type the address yourself.
 - **Maps and directions.** The overview has a map of the whole route with total miles and drive time. Each day page has a map of the drive from the previous stop to the venue to the hotel, with the distance and time. Buttons open the drive in Google Maps, Apple Maps or Waze.
 - **Expenses.** Log expenses as the day goes. The Expenses tab totals them by category and by who paid, and exports a CSV.
@@ -54,6 +55,10 @@ Live links use a free Firebase project to hold the shared copy of each tour.
 
 How it works: the device that creates a link is the one that keeps it updated, because it signs in to Firebase anonymously and only that sign-in can change the link. Anyone with the link can view that one tour. Nobody can list or browse other links. If you manage the tour from a different device later, make a new link there.
 
+### Flyer reading (Firebase AI Logic)
+
+Flyer import uses Firebase AI Logic with the free Gemini Developer API, enabled in the same Firebase project (**Build → AI Logic**). Flyers are sent to Google's Gemini to be read. The models it tries are listed at the top of `js/flyer.js`. If Google retires one, swap in the newer name.
+
 ## Using your own web address
 
 To make links look like `tour.yourbandsite.com/#/live/…` instead of the github.io address:
@@ -79,6 +84,7 @@ js/util.js          helpers (dates, times, money)
 js/store.js         data model and storage
 js/share.js         what a shared tour includes, link address
 js/live.js          live links via Firebase (publish + follow)
+js/flyer.js         read tour dates from a flyer with Gemini
 js/liveviews.js     share panel and read-only viewer
 js/firebase-config.js  Firebase project settings
 js/maps.js          maps, address lookup, routing, direction links

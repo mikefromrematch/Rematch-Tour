@@ -1,9 +1,9 @@
 /* Offline support: serve the app shell from cache, refresh it in the background. */
-const CACHE = 'rematch-tour-v4';
+const CACHE = 'rematch-tour-v5';
 const SHELL = [
   './', 'index.html', 'manifest.webmanifest',
   'css/app.css', 'css/print.css',
-  'js/util.js', 'js/store.js', 'js/share.js', 'js/firebase-config.js', 'js/live.js', 'js/liveviews.js', 'js/maps.js', 'js/daysheet.js', 'js/views.js', 'js/app.js',
+  'js/util.js', 'js/store.js', 'js/share.js', 'js/firebase-config.js', 'js/live.js', 'js/flyer.js', 'js/liveviews.js', 'js/maps.js', 'js/daysheet.js', 'js/views.js', 'js/app.js',
   'assets/logo-white.png', 'assets/logo-black.png', 'assets/icon-192.png', 'assets/icon-512.png', 'assets/icon-180.png',
   'https://unpkg.com/leaflet@1.9.4/dist/leaflet.css', 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.js',
 ];

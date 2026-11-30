@@ -308,6 +308,23 @@ body.viewer [data-nav="expenses"], body.viewer [data-nav="tours"] { display: non
 .contact-card .quick { display: flex; gap: 6px; }
 .notes-view { white-space: pre-wrap; }
 
+/* ---------- Flyer import ---------- */
+.flyer-panel { border: 1px solid #2c4a7a; background: #0e1726; border-radius: 10px; padding: 14px; margin-bottom: 14px; }
+.flyer-head, .flyer-reading { display: flex; gap: 14px; align-items: flex-start; margin-bottom: 12px; }
+.flyer-reading { margin: 0; align-items: center; }
+.flyer-thumb { width: 84px; max-height: 120px; object-fit: cover; border-radius: 6px; border: 1px solid #333; flex: none; }
+.flyer-error { color: #ff8a80; }
+.fl-list { display: flex; flex-direction: column; gap: 8px; }
+.fl-row { display: grid; grid-template-columns: 24px 190px 1fr 1fr; gap: 8px; align-items: center; padding: 8px; border-radius: 8px; background: #121c2e; }
+.fl-row.is-off { opacity: .45; }
+.fl-row > input[type=checkbox] { width: 18px; height: 18px; min-height: 0; accent-color: var(--accent); }
+.fl-date { display: flex; align-items: center; gap: 6px; }
+.fl-dow { font-size: 12px; color: var(--muted); width: 30px; text-transform: uppercase; }
+.fl-meta { grid-column: 2 / -1; display: flex; flex-direction: column; gap: 3px; font-size: 12.5px; }
+.fl-meta:empty { display: none; }
+.fl-meta .chk { color: #cfe0ff; white-space: normal; }
+.warn { color: var(--amber); }
+
 /* ---------- Toast ---------- */
 .toast {
   position: fixed; left: 50%; bottom: calc(24px + env(safe-area-inset-bottom)); transform: translate(-50%, 20px);
@@ -344,6 +361,8 @@ body.viewer [data-nav="expenses"], body.viewer [data-nav="tours"] { display: non
   .bar-row { grid-template-columns: 90px 1fr 84px; }
   .inline-form { flex-direction: column; }
   .link-row { flex-wrap: wrap; }
+  .fl-row { grid-template-columns: 24px 1fr; }
+  .fl-row > input:not([type=checkbox]), .fl-date { grid-column: 2; }
   .link-row input { flex-basis: 100%; }
   .hero-top { flex-wrap: wrap; }
   .tour-item { flex-direction: column; align-items: flex-start; }

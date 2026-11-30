@@ -79,7 +79,10 @@
     </section>
 
     <section class="card">
-      <div class="card-h"><h2>Add Dates</h2></div>
+      <div class="card-h"><h2>Add Dates</h2>
+        <label class="btn btn-sm">Import from flyer<input type="file" accept="image/*,application/pdf" data-act="flyer" hidden></label>
+      </div>
+      <div id="flyer-host"></div>
       <form class="add-day" data-form="add-day">
         <label class="fld"><span>Date</span><input type="date" name="date" value="${nextDate}" required></label>
         <label class="fld"><span>Through (optional)</span><input type="date" name="end"></label>
@@ -401,6 +404,55 @@
     </section>`;
   }
 
+  /* ---------- Flyer import ---------- */
+  const DOW_FULL = (d) => U.parseDate(d).toLocaleDateString(undefined, { weekday: 'short' });
+
+  function flyerMeta(r) {
+    const bits = [];
+    if (r.weekdayMismatch) bits.push(`<span class="warn">⚠ Flyer says ${e(r.weekdayMismatch)}, but this date is a ${e(DOW_FULL(r.date))}. Check the date.</span>`);
+    if (r.existing) bits.push(`<span class="muted">Already on the tour. Adding fills in its blanks instead of duplicating it.</span>`);
+    if (r.notes) bits.push(`<span class="muted">Notes: ${e(r.notes)}</span>`);
+    if (r.match) bits.push(`<label class="chk"><input type="checkbox" data-fl="useAddr" data-i="${r.i}" ${r.useAddr ? 'checked' : ''}> 📍 ${e(r.match.address)}</label>`);
+    else if (r.looking) bits.push('<span class="muted small">Looking up venue address…</span>');
+    return bits.join('');
+  }
+
+  function flyerPanel(f) {
+    if (!f) return '';
+    if (f.status === 'reading') {
+      return `<div class="flyer-panel"><div class="flyer-reading">${f.preview ? `<img src="${f.preview}" alt="Flyer" class="flyer-thumb">` : ''}
+        <div><strong>Reading flyer…</strong><div class="muted small">Pulling out dates, cities and venues. This takes a few seconds.</div></div></div></div>`;
+    }
+    if (f.status === 'error') {
+      return `<div class="flyer-panel"><div class="flyer-error">${e(f.error)}</div>
+        <div class="btn-row"><button class="btn btn-sm" data-act="flyer-cancel">Close</button></div></div>`;
+    }
+    const n = f.rows.filter((r) => r.include).length;
+    return `<div class="flyer-panel">
+      <div class="flyer-head">
+        ${f.preview ? `<img src="${f.preview}" alt="Flyer" class="flyer-thumb">` : ''}
+        <div><strong>Found ${f.rows.length} date${f.rows.length === 1 ? '' : 's'} on the flyer</strong>
+          <div class="muted small">Check them over and fix anything it misread, then add them.</div>
+          ${f.tourName ? `<label class="chk chk-row"><input type="checkbox" data-fl="rename" ${f.rename ? 'checked' : ''}> Name this tour "${e(f.tourName)}"</label>` : ''}
+        </div>
+      </div>
+      <div class="fl-list">
+        ${f.rows.map((r) => `
+        <div class="fl-row ${r.include ? '' : 'is-off'}" data-row="${r.i}">
+          <input type="checkbox" data-fl="include" data-i="${r.i}" ${r.include ? 'checked' : ''} aria-label="Include">
+          <div class="fl-date"><input type="date" data-fl="date" data-i="${r.i}" value="${e(r.date)}"><span class="fl-dow" id="fl-dow-${r.i}">${e(DOW_FULL(r.date))}</span></div>
+          <input data-fl="city" data-i="${r.i}" value="${e(r.city)}" placeholder="City">
+          <input data-fl="venue" data-i="${r.i}" value="${e(r.venue)}" placeholder="Venue">
+          <div class="fl-meta" id="fl-meta-${r.i}">${flyerMeta(r)}</div>
+        </div>`).join('') || '<div class="muted">No dates found on that image. Try a clearer photo or screenshot.</div>'}
+      </div>
+      <div class="btn-row">
+        <button class="btn btn-primary" data-act="flyer-add" ${n ? '' : 'disabled'}>Add ${n} date${n === 1 ? '' : 's'}</button>
+        <button class="btn" data-act="flyer-cancel">Cancel</button>
+      </div>
+    </div>`;
+  }
+
   /* ---------- Print ---------- */
   function print(daysToPrint, withExpenses) {
     return `
@@ -413,6 +465,7 @@
   }
 
   window.Views = {
+    flyerPanel, flyerMeta,
     link, dayRow, field, timeField, card, travelSection, timelineHTML,
     overview, day, expenses, tours, print,
     sections: { schedule: scheduleSection, sets: setsSection, contacts: contactsSection, expenses: expensesSection, travel: travelSection },

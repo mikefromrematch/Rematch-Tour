@@ -5,7 +5,7 @@
  * liveTours/<random id> as { owner, name, data (JSON string), updatedAt }.
  * Security rules (firestore.rules) only let the owning device write, and nobody can list links. */
 (function () {
-  const SDK = 'https://www.gstatic.com/firebasejs/11.0.2/';
+  const SDK = 'https://www.gstatic.com/firebasejs/12.6.0/';
   const COLL = 'liveTours';
   let fb = null;
   let fbLoading = null;
@@ -159,6 +159,8 @@
   }
 
   const Live = {
+    sdk: SDK,
+    init,
     viewing: null,      // id of the live tour being viewed (viewer mode), else null
     status,
     configured, start, stop, subscribe, linkFor, friendlyError,

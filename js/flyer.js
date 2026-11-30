@@ -1,0 +1,148 @@
+/* Read tour dates off a flyer image/PDF with Gemini (via Firebase AI Logic). */
+(function () {
+  // Tried in order; the first is better, the second is a lighter fallback when it's busy.
+  const MODELS = ['gemini-3.8-flash', 'gemini-3.5-flash-lite'];
+  const MAX_SIDE = 2000;
+  let aiMod = null;
+
+  async function loadAI() {
+    const f = await Live.init();
+    if (!aiMod) aiMod = await import(Live.sdk + 'firebase-ai.js');
+    return { app: f.app, ai: aiMod };
+  }
+
+  // Shrink big photos before sending: faster, and phones take huge pictures.
+  function imageToJpeg(file) {
+    return new Promise((resolve, reject) => {
+      const url = URL.createObjectURL(file);
+      const img = new Image();
+      img.onload = () => {
+        const scale = Math.min(1, MAX_SIDE / Math.max(img.naturalWidth, img.naturalHeight));
+        const c = document.createElement('canvas');
+        c.width = Math.round(img.naturalWidth * scale);
+        c.height = Math.round(img.naturalHeight * scale);
+        const g = c.getContext('2d');
+        g.fillStyle = '#fff';
+        g.fillRect(0, 0, c.width, c.height);
+        g.drawImage(img, 0, 0, c.width, c.height);
+        URL.revokeObjectURL(url);
+        const dataUrl = c.toDataURL('image/jpeg', 0.88);
+        resolve({ mimeType: 'image/jpeg', data: dataUrl.split(',')[1], preview: dataUrl });
+      };
+      img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('unreadable-image')); };
+      img.src = url;
+    });
+  }
+
+  function fileToBase64(file) {
+    return new Promise((resolve, reject) => {
+      const r = new FileReader();
+      r.onload = () => resolve(String(r.result).split(',')[1]);
+      r.onerror = () => reject(new Error('unreadable-file'));
+      r.readAsDataURL(file);
+    });
+  }
+
+  async function prepare(file) {
+    if (file.type === 'application/pdf') {
+      if (file.size > 15 * 1024 * 1024) throw new Error('too-big');
+      return { mimeType: 'application/pdf', data: await fileToBase64(file), preview: null };
+    }
+    if (!file.type.startsWith('image/')) throw new Error('not-image');
+    return imageToJpeg(file);
+  }
+
+  function prompt() {
+    const today = U.today();
+    return [
+      `Today is ${today}. This is a flyer or poster for a band's tour.`,
+      'List every show/date printed on it, in order.',
+      'Rules:',
+      '- date: YYYY-MM-DD. If the year is not printed and a weekday is, pick the year (this year or later) in which that date falls on that weekday. If neither is printed, use the next occurrence on or after today.',
+      '- printedWeekday: the weekday exactly as printed (e.g. "FRI"), or empty if none.',
+      '- city: the city name only. state: the 2-letter US state or Canadian province code; infer it from the city if not printed. country: only if outside the US.',
+      '- venue: only the venue name. Put anything else for that date (support acts, "w/ special guests", "sold out", "all ages", ticket info, times) in notes.',
+      '- Skip dates that are clearly not shows (e.g. release dates) unless they are part of the tour list.',
+      'tourName: the tour title if one is printed (e.g. "Winter Tour 2027"), otherwise empty.',
+    ].join('\n');
+  }
+
+  function schema(S) {
+    return S.object({
+      properties: {
+        tourName: S.string(),
+        shows: S.array({
+          items: S.object({
+            properties: {
+              date: S.string({ description: 'YYYY-MM-DD' }),
+              printedWeekday: S.string(),
+              city: S.string(),
+              state: S.string(),
+              country: S.string(),
+              venue: S.string(),
+              notes: S.string(),
+            },
+            optionalProperties: ['printedWeekday', 'state', 'country', 'venue', 'notes'],
+          }),
+        }),
+      },
+      optionalProperties: ['tourName'],
+    });
+  }
+
+  function friendly(e) {
+    const m = String((e && (e.message || e.code)) || e);
+    if (/not-configured/.test(m)) return "Flyer reading needs Firebase, which isn't set up on this copy of the app.";
+    if (/too-big/.test(m)) return 'That PDF is over 15 MB. Try a screenshot or photo of the flyer instead.';
+    if (/not-image|unreadable/.test(m)) return "Couldn't open that file. Use a photo, screenshot, or PDF of the flyer.";
+    if (/429|quota|RESOURCE_EXHAUSTED/i.test(m)) return 'Too many flyer reads right now. Wait a minute and try again.';
+    if (/app.?check/i.test(m)) return 'Flyer reading was blocked by Firebase App Check. It needs to be set up for this site.';
+    if (/fetch|network|Failed to fetch|offline/i.test(m)) return "Couldn't reach the flyer reader. Check your connection and try again.";
+    return "Couldn't read the flyer (" + m.slice(0, 140) + ').';
+  }
+
+  async function read(file) {
+    const part = await prepare(file);
+    const { app, ai } = await loadAI();
+    const aiInst = ai.getAI(app, { backend: new ai.GoogleAIBackend() });
+    let lastErr;
+    for (const model of MODELS) {
+      try {
+        const m = ai.getGenerativeModel(aiInst, {
+          model,
+          generationConfig: { responseMimeType: 'application/json', responseSchema: schema(ai.Schema), temperature: 0 },
+        });
+        const res = await m.generateContent([{ text: prompt() }, { inlineData: { mimeType: part.mimeType, data: part.data } }]);
+        const json = JSON.parse(res.response.text());
+        return { preview: part.preview, tourName: (json.tourName || '').trim(), shows: clean(json.shows || []) };
+      } catch (e) {
+        lastErr = e;
+        // Only fall back for "busy / unavailable / retired model"; other errors won't improve.
+        if (!/\b(500|503|404|429)\b|overloaded|high demand|no longer available|UNAVAILABLE/i.test(String(e.message))) break;
+      }
+    }
+    throw lastErr;
+  }
+
+  const DOW = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'];
+  function clean(shows) {
+    return shows
+      .filter((s) => /^\d{4}-\d{2}-\d{2}$/.test(s.date || ''))
+      .map((s) => {
+        const city = (s.city || '').trim();
+        const region = (s.state || '').trim() || (s.country || '').trim();
+        const printed = (s.printedWeekday || '').trim().slice(0, 3).toUpperCase();
+        const actual = DOW[U.parseDate(s.date).getDay()];
+        return {
+          date: s.date,
+          city: city && region && !city.includes(',') ? `${city}, ${region}` : city,
+          venue: (s.venue || '').trim(),
+          notes: (s.notes || '').trim(),
+          weekdayMismatch: printed && DOW.includes(printed) && printed !== actual ? printed : '',
+        };
+      })
+      .sort((a, b) => a.date.localeCompare(b.date));
+  }
+
+  window.Flyer = { read, friendly };
+})();

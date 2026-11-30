@@ -133,6 +133,7 @@
       } else {
         app.innerHTML = Views.overview();
         if (ctx.shareOpen) renderSharePanel();
+        if (ctx.flyer) renderFlyer();
       }
       mountTourMap();
     }
@@ -145,6 +146,106 @@
     const d = days.find((x) => x.date === t) || days.find((x) => x.date > t);
     if (d) location.replace(Views.link('/day/' + d.id));
     else { U.toast(days.length ? 'No dates today or coming up' : 'Add some dates first'); location.replace(Views.link('/')); }
+  }
+
+  /* ---------- Flyer import ---------- */
+  function renderFlyer() {
+    const host = document.getElementById('flyer-host');
+    if (host) host.innerHTML = Views.flyerPanel(ctx.flyer);
+  }
+
+  function flyerExisting(date) {
+    return Store.days().find((d) => d.date === date) || null;
+  }
+
+  function refreshFlyerRow(i) {
+    const f = ctx.flyer;
+    const r = f && f.rows[i];
+    if (!r) return;
+    const meta = document.getElementById('fl-meta-' + i);
+    if (meta) meta.innerHTML = Views.flyerMeta(r);
+    const dow = document.getElementById('fl-dow-' + i);
+    if (dow) dow.textContent = U.parseDate(r.date).toLocaleDateString(undefined, { weekday: 'short' });
+    const row = app.querySelector(`.fl-row[data-row="${i}"]`);
+    if (row) row.classList.toggle('is-off', !r.include);
+    const btn = app.querySelector('[data-act="flyer-add"]');
+    if (btn) {
+      const n = f.rows.filter((x) => x.include).length;
+      btn.textContent = `Add ${n} date${n === 1 ? '' : 's'}`;
+      btn.disabled = !n;
+    }
+  }
+
+  const norm = (x) => String(x || '').toLowerCase().replace(/^the\s+/, '').replace(/[^a-z0-9]/g, '');
+  async function lookupFlyerVenues(f, rows = f.rows, quiet = false) {
+    for (const r of rows) {
+      if (ctx.flyer !== f) return;
+      if (!r.venue || !r.city) continue;
+      if (!quiet) { r.looking = true; refreshFlyerRow(r.i); }
+      try {
+        const results = await Maps.searchPlaces(`${r.venue}, ${r.city}`, null);
+        const want = norm(r.venue);
+        const hit = results.find((x) => { const n = norm(x.name); return n && want && (n.includes(want.slice(0, 6)) || want.includes(n.slice(0, 6))); });
+        if (hit && hit.hasStreet) { r.match = { address: hit.address, lat: hit.lat, lng: hit.lng }; r.useAddr = true; }
+      } catch (e) { /* offline: skip */ }
+      r.looking = false;
+      if (ctx.flyer === f) refreshFlyerRow(r.i);
+    }
+  }
+
+  async function startFlyer(file) {
+    const f = { status: 'reading', preview: null, rows: [] };
+    ctx.flyer = f;
+    if (file.type.startsWith('image/')) f.preview = URL.createObjectURL(file);
+    renderFlyer();
+    try {
+      const res = await Flyer.read(file);
+      if (ctx.flyer !== f) return;
+      if (f.preview && f.preview.startsWith('blob:')) URL.revokeObjectURL(f.preview);
+      f.preview = res.preview;
+      f.status = 'review';
+      f.tourName = res.tourName;
+      const t = Store.tour();
+      f.rename = !!res.tourName && (!t.days.length || /^(rematch tour|new tour|tour)$/i.test(t.name.trim()));
+      f.rows = res.shows.map((sh, i) => {
+        const existing = !!flyerExisting(sh.date);
+        return { ...sh, i, existing, include: true, match: null, useAddr: false, looking: false };
+      });
+      renderFlyer();
+      lookupFlyerVenues(f);
+    } catch (e) {
+      if (ctx.flyer !== f) return;
+      f.status = 'error';
+      f.error = Flyer.friendly(e);
+      renderFlyer();
+    }
+  }
+
+  function addFlyerDates() {
+    const f = ctx.flyer;
+    if (!f) return;
+    const touched = [];
+    let added = 0, updated = 0;
+    f.rows.filter((r) => r.include && r.date).forEach((r) => {
+      let d = flyerExisting(r.date);
+      if (d) updated++;
+      else { d = Store.addDay(r.date, 'show'); added++; }
+      if (!d.city && r.city) d.city = r.city;
+      if (!d.venue.name && r.venue) d.venue.name = r.venue;
+      if (r.notes && !d.notes.includes(r.notes)) d.notes = d.notes ? `${d.notes}\n${r.notes}` : r.notes;
+      if (r.useAddr && r.match && d.venue.lat == null) {
+        d.venue.address = r.match.address;
+        d.venue.lat = r.match.lat;
+        d.venue.lng = r.match.lng;
+      }
+      touched.push(d);
+    });
+    if (f.rename && f.tourName) Store.tour().name = f.tourName;
+    Store.save(true);
+    ctx.flyer = null;
+    U.toast([added && `Added ${added} date${added === 1 ? '' : 's'}`, updated && `filled in ${updated}`].filter(Boolean).join(', ') || 'Nothing added');
+    route();
+    geocodeCities(touched.filter((d) => d.city && d.venue.lat == null));
   }
 
   /* ---------- Share panel (owner) ---------- */
@@ -433,6 +534,11 @@
 
   app.addEventListener('input', (ev) => {
     const t = ev.target;
+    if (t.dataset.fl && ctx.flyer && t.type !== 'checkbox') {
+      const r = ctx.flyer.rows[+t.dataset.i];
+      if (r && (t.dataset.fl === 'city' || t.dataset.fl === 'venue')) r[t.dataset.fl] = t.value;
+      return;
+    }
     writeBind(t);
     if (t.dataset.suggest) {
       if (t.dataset.suggest === 'newvenue') {
@@ -448,6 +554,29 @@
     const t = ev.target;
     if (t.dataset.act === 'import') return handleImport(t);
     if (t.dataset.act === 'toggle-exp') { ctx.printExp = t.checked; renderPrint(); return; }
+    if (t.dataset.act === 'flyer') {
+      const file = t.files && t.files[0];
+      t.value = '';
+      if (file) startFlyer(file);
+      return;
+    }
+    if (t.dataset.fl && ctx.flyer) {
+      const k = t.dataset.fl;
+      if (k === 'rename') { ctx.flyer.rename = t.checked; return; }
+      const r = ctx.flyer.rows[+t.dataset.i];
+      if (!r) return;
+      if (k === 'include' || k === 'useAddr') r[k] = t.checked;
+      else if (k === 'date') { r.date = t.value; r.existing = !!flyerExisting(r.date); r.weekdayMismatch = ''; }
+      else if (k === 'city' || k === 'venue') {
+        r[k] = t.value;
+        r.match = null; r.useAddr = false;
+        // Wait a moment so a click that caused this blur (e.g. on "Add") lands before the row changes size.
+        const f = ctx.flyer;
+        setTimeout(() => lookupFlyerVenues(f, [r], true), 700);
+      }
+      refreshFlyerRow(r.i);
+      return;
+    }
     if (t.dataset.liveopt) {
       const o = readOpts();
       Store.ownSettings().shareOpts = o;
@@ -574,6 +703,8 @@
         }
         break;
       case 'do-print': window.print(); break;
+      case 'flyer-cancel': ctx.flyer = null; renderFlyer(); break;
+      case 'flyer-add': addFlyerDates(); break;
       case 'toggle-share':
         ctx.shareOpen = !ctx.shareOpen;
         renderSharePanel();
