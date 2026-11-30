@@ -371,7 +371,7 @@
         ${t.uploadBlocked ? '' : `<button class="btn btn-primary btn-sm" data-act="cloud-upload" data-id="${t.id}">Save to account</button>`}</section>`;
     }
     const me = Cloud.user.uid;
-    const owner = t.role === 'owner';
+    const owner = t.role === 'owner' || Cloud.isAdmin();
     const members = Object.entries(t.members || {}).sort((a, b) => (a[1].role === 'owner' ? -1 : 1) - (b[1].role === 'owner' ? -1 : 1));
     return `<section class="card" id="members-card">
       <div class="card-h"><h2>Band &amp; Crew</h2><span class="muted small">${e(t.name)}</span></div>
@@ -442,7 +442,8 @@
           <div class="btn-row"><button class="btn btn-sm" data-act="verify-check">I've verified</button><button class="btn btn-sm" data-act="verify-resend">Resend email</button></div>
         </div>` : ''}
         <p class="small muted">${tours.length} tour${tours.length === 1 ? '' : 's'} in your account. They sync to every device you sign in on.</p>
-        <div class="btn-row"><a class="btn btn-sm" href="#/tours">Tours &amp; band</a><button class="btn btn-sm btn-danger" data-act="sign-out">Sign out</button></div>
+        ${Cloud.isAdmin() ? '<p class="small cloud-yes">🛡 Admin: you can see and edit every tour in the app.</p>' : (window.ADMIN_EMAILS || []).includes(u.email) && !u.verified ? '<p class="small muted">Admin access turns on once this email is verified.</p>' : ''}
+        <div class="btn-row"><a class="btn btn-sm" href="#/tours">Tours &amp; band</a>${Cloud.isAdmin() ? '<a class="btn btn-sm" href="#/admin">🛡 All tours</a>' : ''}<button class="btn btn-sm btn-danger" data-act="sign-out">Sign out</button></div>
       </section>`;
     }
     const signup = mode === 'signup';
@@ -464,7 +465,35 @@
       </div>
       ${Cloud.isElectron ? '<p class="small muted">Google sign-in isn\'t available in the desktop app. Use email, or sign in with Google on the website.</p>' : ''}
       <p class="small muted">Tours already on this device are saved to your account when you sign in.</p>
+      <p class="small muted">This app is for Rematch and our crew. The band's admin can see and edit all tours stored in it.</p>
     </section>`;
+  }
+
+  function admin(list, error) {
+    const head = '<section class="hero"><h1 class="hero-title-static">All Tours</h1><div class="hero-sub">Admin view: every tour stored in the app, from every account.</div></section>';
+    if (!window.Cloud || !Cloud.isAdmin()) return head + '<div class="empty">Only the admin account can see this.</div>';
+    if (error) return head + `<div class="empty">${e(error)}</div>`;
+    if (!list) return head + '<div class="empty">Loading…</div>';
+    if (!list.length) return head + '<div class="empty">No tours stored yet.</div>';
+    const me = Cloud.user.uid;
+    const rows = [...list].sort((a, b) => ((b.updatedAt && b.updatedAt.toMillis && b.updatedAt.toMillis()) || 0) - ((a.updatedAt && a.updatedAt.toMillis && a.updatedAt.toMillis()) || 0)).map((t) => {
+      const members = t.members || {};
+      const owner = members[t.ownerUid] || {};
+      const mine = (t.memberUids || []).includes(me);
+      const open = !!Store.ownTour(t.id);
+      const updated = t.updatedAt && t.updatedAt.toMillis ? LiveViews.ago(t.updatedAt.toMillis()) : '—';
+      return `<div class="tour-item">
+        <div><strong>${e(t.name)}</strong>
+          <div class="small muted">Owner: ${e(owner.name || '')} ${owner.email ? '&lt;' + e(owner.email) + '&gt;' : ''}</div>
+          <div class="small muted">${Object.keys(members).length} member${Object.keys(members).length === 1 ? '' : 's'}${(t.invites || []).length ? ` · ${t.invites.length} invited` : ''} · updated ${e(updated)}${t.live ? ' · live link on' : ''}</div></div>
+        <div class="btn-row">
+          ${mine ? '<span class="badge badge-show">Yours</span>' : ''}
+          <button class="btn btn-sm ${open ? '' : 'btn-primary'}" data-act="admin-open" data-id="${e(t.id)}" data-name="${e(t.name)}">${open ? 'Go to tour' : 'Open'}</button>
+        </div>
+      </div>`;
+    }).join('');
+    return head + `<section class="card"><div class="card-h"><h2>${list.length} tour${list.length === 1 ? '' : 's'}</h2></div><div class="tour-list">${rows}</div>
+      <p class="small muted">Opening a tour you're not on adds it to this device with full edit access. Use Close on the Tours screen to remove it from this device; that doesn't delete it.</p></section>`;
   }
 
   /* ---------- Tours / settings / backup ---------- */
@@ -472,13 +501,17 @@
     const s = Store.settings();
     const cur = Store.tour();
     return `
-    <section class="hero"><h1 class="hero-title-static">Tours &amp; Settings</h1></section>
+    <section class="hero"><h1 class="hero-title-static">Tours &amp; Settings</h1>
+      ${window.Cloud && Cloud.isAdmin() ? '<a class="btn btn-sm" href="#/admin">🛡 All tours (admin)</a>' : ''}</section>
     <section class="card">
       <div class="card-h"><h2>Tours</h2></div>
       <div class="tour-list">
         ${Store.tours().map((t) => {
           const signedIn = window.Cloud && Cloud.state === 'signed-in';
-          const where = t.cloud
+          const ownerInfo = t.members && t.ownerUid && t.members[t.ownerUid];
+          const where = t.admin
+            ? `🛡 Admin access · owned by ${ownerInfo ? (ownerInfo.name || ownerInfo.email) : 'another account'}`
+            : t.cloud
             ? `☁ In your account · ${t.role === 'owner' ? 'Owner' : 'Editor'}${t.members ? ` · ${Object.keys(t.members).length} member${Object.keys(t.members).length === 1 ? '' : 's'}` : ''}`
             : (t.uploadBlocked ? 'On this device only (this tour is in someone else\'s account; ask them to invite you)' : 'On this device only');
           const first = t.days.length ? ' · ' + e(U.fmtDate([...t.days].sort((a, b) => a.date.localeCompare(b.date))[0].date, { month: 'short', day: 'numeric', year: 'numeric' })) : '';
@@ -488,7 +521,9 @@
           <div class="btn-row">
             ${t.id === cur.id ? '<span class="badge badge-show">Current</span>' : `<button class="btn btn-sm" data-act="switch-tour" data-id="${t.id}">Open</button>`}
             ${signedIn && !t.cloud && !t.uploadBlocked ? `<button class="btn btn-sm" data-act="cloud-upload" data-id="${t.id}">Save to account</button>` : ''}
-            ${t.cloud && t.role !== 'owner'
+            ${t.admin
+              ? `<button class="btn btn-sm" data-act="admin-close" data-id="${t.id}">Close</button>`
+              : t.cloud && t.role !== 'owner'
               ? `<button class="btn btn-sm btn-danger" data-act="leave-tour" data-id="${t.id}">Leave</button>`
               : `<button class="btn btn-sm btn-danger" data-act="delete-tour" data-id="${t.id}">Delete</button>`}
           </div>
@@ -587,7 +622,7 @@
   }
 
   window.Views = {
-    account, membersCard, inviteNote, syncLine,
+    admin, account, membersCard, inviteNote, syncLine,
     flyerPanel, flyerMeta,
     link, dayRow, field, timeField, card, travelSection, timelineHTML,
     overview, day, expenses, tours, print,

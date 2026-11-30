@@ -82,7 +82,8 @@
       id = parts[1];
     }
     const inViewer = !!Live.viewing;
-    if (inViewer && (view === 'expenses' || view === 'tours' || view === 'account')) view = 'overview';
+    if (inViewer && (view === 'expenses' || view === 'tours' || view === 'account' || view === 'admin')) view = 'overview';
+    if (view !== 'admin' && ctx.adminUnsub) { ctx.adminUnsub(); ctx.adminUnsub = null; ctx.adminList = null; }
     const keep = ctx.keepScroll || (view === 'day' && ctx.view === 'day' && ctx.day && ctx.day.id === id);
     ctx.keepScroll = false;
     const scroll = window.scrollY;
@@ -118,6 +119,9 @@
       app.innerHTML = Views.expenses();
     } else if (view === 'tours') {
       app.innerHTML = Views.tours();
+    } else if (view === 'admin') {
+      app.innerHTML = Views.admin(ctx.adminList, ctx.adminError);
+      startAdminList();
     } else if (view === 'account') {
       if (window.Cloud && Cloud.state !== 'off') Cloud.boot();
       app.innerHTML = Views.account(id);
@@ -149,6 +153,18 @@
     const d = days.find((x) => x.date === t) || days.find((x) => x.date > t);
     if (d) location.replace(Views.link('/day/' + d.id));
     else { U.toast(days.length ? 'No dates today or coming up' : 'Add some dates first'); location.replace(Views.link('/')); }
+  }
+
+  /* ---------- Admin ---------- */
+  function startAdminList() {
+    if (ctx.adminUnsub || !window.Cloud || !Cloud.isAdmin() || !Cloud.f) return;
+    ctx.adminUnsub = Cloud.listAllTours((list) => {
+      ctx.adminList = list; ctx.adminError = null;
+      if (ctx.view === 'admin') { const y = window.scrollY; app.innerHTML = Views.admin(list); window.scrollTo(0, y); }
+    }, (e) => {
+      ctx.adminError = Cloud.friendly(e); ctx.adminUnsub = null;
+      if (ctx.view === 'admin') app.innerHTML = Views.admin(null, ctx.adminError);
+    });
   }
 
   /* ---------- Accounts ---------- */
@@ -199,7 +215,7 @@
     const d = ev.detail;
     if (d.type === 'auth') {
       setAccountNav();
-      if (['account', 'tours'].includes(ctx.view)) cloudRerender();
+      if (['account', 'tours', 'admin'].includes(ctx.view)) cloudRerender();
     } else if (d.type === 'change') {
       if (ctx.view === 'day' && ctx.day && d.dayIds && d.tourId && !d.dayIds.includes(ctx.day.id) && !d.tours) {
         // Another day changed; only the prev/next labels could differ. Skip the re-render.
@@ -832,6 +848,15 @@
         } else if (confirm(`Delete the tour "${t.name}" and all ${t.days.length} dates? Export a backup first if unsure.`)) {
           Store.deleteTour(t.id); route();
         }
+        break;
+      }
+      case 'admin-open':
+        Cloud.openAsAdmin(b.dataset.id, b.dataset.name);
+        location.hash = '#/';
+        break;
+      case 'admin-close': {
+        const t = Store.tours().find((x) => x.id === b.dataset.id);
+        if (t) { Cloud.closeAdminTour(t); U.toast('Closed on this device (the tour is unchanged)'); route(); }
         break;
       }
       case 'leave-tour': {

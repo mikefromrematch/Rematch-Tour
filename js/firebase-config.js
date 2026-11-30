@@ -9,3 +9,7 @@ window.FIREBASE_CONFIG = {
   messagingSenderId: '810931890757',
   appId: '1:810931890757:web:d6174d2cc3813164ce512c',
 };
+
+/* Admin accounts: can see and edit every tour in the app (once their email is verified).
+ * Must match the isAdmin() list in firestore.rules. */
+window.ADMIN_EMAILS = ['mike@rematchtheband.com'];

@@ -17,6 +17,8 @@
     f: null,
   };
 
+  const ADMIN_EMAILS = (window.ADMIN_EMAILS || []).map((x) => String(x).toLowerCase());
+  const isAdmin = () => Cloud.state === 'signed-in' && Cloud.user && Cloud.user.verified && ADMIN_EMAILS.includes(Cloud.user.email);
   const emit = (type, detail) => window.dispatchEvent(new CustomEvent('cloud', { detail: Object.assign({ type }, detail || {}) }));
   const isElectron = /Electron/i.test(navigator.userAgent);
 
@@ -203,7 +205,7 @@
   }
 
   /* ---------- Sync ---------- */
-  const sync = { tours: null, invites: null, days: {}, toursLoaded: false };
+  const sync = { tours: null, invites: null, days: {}, admin: {}, toursLoaded: false };
 
   function startSync() {
     stopSync();
@@ -216,6 +218,8 @@
       onToursSnap,
       (e) => setStatus('error', friendly(e)),
     );
+    // Tours an admin opened (not a member of) keep syncing too.
+    if (isAdmin()) Store.ownTours().filter((t) => t.admin).forEach((t) => watchAdminTour(t.id));
     if (u.email && u.verified) {
       sync.invites = fs.onSnapshot(
         fs.query(fs.collection(db, 'tours'), fs.where('invites', 'array-contains', u.email)),
@@ -229,7 +233,8 @@
     if (sync.tours) sync.tours();
     if (sync.invites) sync.invites();
     Object.values(sync.days).forEach((s) => s.unsub && s.unsub());
-    sync.tours = null; sync.invites = null; sync.days = {}; sync.toursLoaded = false;
+    Object.values(sync.admin).forEach((u) => u());
+    sync.tours = null; sync.invites = null; sync.days = {}; sync.admin = {}; sync.toursLoaded = false;
   }
 
   function onToursSnap(snap) {
@@ -245,6 +250,7 @@
         changed = true;
       }
       if (!t.cloud) { t.cloud = true; t.syncHashes = t.syncHashes || {}; }
+      if (t.admin) { t.admin = false; if (sync.admin[t.id]) { sync.admin[t.id](); delete sync.admin[t.id]; } }
       if (applyMeta(t, data)) changed = true;
       // Wait until the server has the tour before asking for its days (the rules check membership).
       if (!doc.metadata.hasPendingWrites) watchDays(t.id);
@@ -273,7 +279,7 @@
     t.ownerUid = data.ownerUid;
     t.members = data.members || {};
     t.invites = data.invites || [];
-    t.role = (t.members[uid] && t.members[uid].role) || 'editor';
+    t.role = (t.members[uid] && t.members[uid].role) || (t.admin ? 'admin' : 'editor');
     const remote = { name: data.name || '', live: data.live ? { id: data.live.id, opts: data.live.opts || {} } : null };
     const rh = Live.hash(stable(remote));
     const lh = metaHash(t);
@@ -511,7 +517,53 @@
     emit('change', { tours: true });
   }
 
+  /* ---------- Admin: see and edit every tour ---------- */
+  function watchAdminTour(tourId) {
+    if (sync.admin[tourId] || !Cloud.f) return;
+    const { fs, db } = Cloud.f;
+    sync.admin[tourId] = fs.onSnapshot(fs.doc(db, 'tours', tourId), (doc) => {
+      const t = Store.ownTour(tourId);
+      if (!t) return;
+      if (!doc.exists()) {
+        if (doc.metadata.fromCache) return;
+        closeAdminTour(t);
+        U.toast(`"${t.name}" was deleted by its owner`);
+        return;
+      }
+      const changed = applyMeta(t, doc.data());
+      if (!doc.metadata.hasPendingWrites) watchDays(tourId);
+      Store.saveQuiet();
+      if (changed) emit('change', { tours: true });
+    }, (e) => setStatus('error', friendly(e)));
+  }
+
+  function listAllTours(onData, onError) {
+    const { fs, db } = Cloud.f;
+    return fs.onSnapshot(fs.collection(db, 'tours'), (snap) => {
+      onData(snap.docs.map((d) => Object.assign({ id: d.id }, d.data())));
+    }, onError);
+  }
+
+  function openAsAdmin(tourId, name) {
+    let t = Store.ownTour(tourId);
+    if (!t) {
+      Store.addTourObject({ id: tourId, name: name || 'Tour', days: [], cloud: true, admin: true, syncHashes: {}, syncMeta: null });
+      t = Store.ownTour(tourId);
+    }
+    if (t.admin) watchAdminTour(tourId);
+    Store.setTour(tourId);
+    return t;
+  }
+
+  function closeAdminTour(t) {
+    if (sync.admin[t.id]) { sync.admin[t.id](); delete sync.admin[t.id]; }
+    if (sync.days[t.id]) { sync.days[t.id].unsub(); delete sync.days[t.id]; }
+    Store.removeTourLocal(t.id);
+    emit('change', { tours: true });
+  }
+
   Object.assign(Cloud, {
+    isAdmin, listAllTours, openAsAdmin, closeAdminTour,
     isElectron,
     boot, signInGoogle, signUpEmail, signInEmail, resetPassword, resendVerification, refreshVerified, signOut,
     uploadTour, invite, cancelInvite, removeMember, leaveTour, deleteTourCloud, friendly,

@@ -10,15 +10,23 @@ rules_version = '2';
 // - Only the owner can invite, remove people, or delete the tour.
 // - Someone invited by email can add themselves once they sign in with that (verified) email.
 // - Anyone with a live link can read that one link; nobody can list links.
+// - The admin account (verified email below) can see and edit every tour, but not delete
+//   other people's tours or take them over.
 service cloud.firestore {
   match /databases/{database}/documents {
 
     function signedIn() {
       return request.auth != null && request.auth.token.firebase.sign_in_provider != 'anonymous';
     }
+    // Keep in sync with window.ADMIN_EMAILS in js/firebase-config.js.
+    function isAdmin() {
+      return request.auth != null
+        && request.auth.token.email_verified == true
+        && request.auth.token.email in ['mike@rematchtheband.com'];
+    }
     function tourMember(tourId) {
       return request.auth != null
-        && request.auth.uid in get(/databases/$(database)/documents/tours/$(tourId)).data.memberUids;
+        && (request.auth.uid in get(/databases/$(database)/documents/tours/$(tourId)).data.memberUids || isAdmin());
     }
 
     match /tours/{tourId} {
@@ -32,8 +40,8 @@ service cloud.firestore {
       function changed() { return request.resource.data.diff(resource.data).affectedKeys(); }
       function okSize() { return request.resource.data.name is string && request.resource.data.name.size() < 200; }
 
-      allow get: if isMember() || invited();
-      allow list: if signedIn() && (uid() in resource.data.memberUids
+      allow get: if isMember() || invited() || isAdmin();
+      allow list: if isAdmin() || signedIn() && (uid() in resource.data.memberUids
         || (request.auth.token.email_verified == true && request.auth.token.email in resource.data.invites));
 
       allow create: if signedIn()
@@ -51,6 +59,10 @@ service cloud.firestore {
           && request.resource.data.ownerUid == resource.data.ownerUid
           && uid() in request.resource.data.memberUids
           && request.resource.data.members[uid()].role == 'owner')
+        // Admin: anything except changing who owns it.
+        || (isAdmin()
+          && request.resource.data.ownerUid == resource.data.ownerUid
+          && resource.data.ownerUid in request.resource.data.memberUids)
         // Editors: tour name and live link only.
         || (isMember() && changed().hasOnly(['name', 'live', 'updatedAt']))
         // Accepting an invite: add yourself as an editor and remove your invite.
