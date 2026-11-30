@@ -1,14 +1,11 @@
 /* Firebase project settings for live share links.
  * From Firebase console → Project settings → Your apps → Web app → "firebaseConfig".
  * These values are safe to publish; access is controlled by firestore.rules. */
-window.FIREBASE_CONFIG = null;
-/* Example:
 window.FIREBASE_CONFIG = {
-  apiKey: '…',
-  authDomain: 'rematch-tour.firebaseapp.com',
-  projectId: 'rematch-tour',
-  storageBucket: 'rematch-tour.appspot.com',
-  messagingSenderId: '…',
-  appId: '…',
+  apiKey: 'AIzaSyCJG0U8HQ1TmSqJBMMDqZi5q2GFSWr0r_8',
+  authDomain: 'rematch-tour-d8c2a.firebaseapp.com',
+  projectId: 'rematch-tour-d8c2a',
+  storageBucket: 'rematch-tour-d8c2a.firebasestorage.app',
+  messagingSenderId: '810931890757',
+  appId: '1:810931890757:web:d6174d2cc3813164ce512c',
 };
-*/
