@@ -27,7 +27,11 @@
         import(SDK + 'firebase-auth.js'),
       ]).then(([appM, fs, authM]) => {
         const app = appM.initializeApp(window.FIREBASE_CONFIG);
-        fb = { app, fs, authM, db: fs.getFirestore(app), auth: null };
+        let db;
+        // Keep a copy of synced tours on the device so the app works (and queues edits) with no signal.
+        try { db = fs.initializeFirestore(app, { localCache: fs.persistentLocalCache({ tabManager: fs.persistentMultipleTabManager() }) }); }
+        catch (e) { db = fs.getFirestore(app); }
+        fb = { app, fs, authM, db, auth: authM.getAuth(app) };
         return fb;
       }).catch((e) => { fbLoading = null; throw e; });
     }
@@ -36,7 +40,6 @@
 
   async function user() {
     const f = await init();
-    if (!f.auth) f.auth = f.authM.getAuth(f.app);
     await f.auth.authStateReady();
     if (f.auth.currentUser) return f.auth.currentUser;
     return (await f.authM.signInAnonymously(f.auth)).user;
@@ -72,21 +75,27 @@
   function friendlyError(e) {
     const code = (e && (e.code || e.message)) || '';
     if (code === 'not-configured') return 'Live sharing isn\'t set up yet (Firebase settings missing).';
-    if (/permission-denied/.test(code)) return 'This link was made on another device, so only that device can update it. Make a new link here to share from this device.';
+    if (/permission-denied/.test(code)) return 'This link was made on another device or account, so it can\'t be updated from here. Sign in to the account that has this tour, or make a new link.';
     if (/admin-restricted|operation-not-allowed/.test(code)) return 'Anonymous sign-in is turned off in Firebase. Turn it on under Authentication → Sign-in method.';
     if (/unavailable|network|Failed to fetch|offline/i.test(code)) return 'No connection — changes will upload when you\'re back online.';
     return 'Couldn\'t update the live link (' + code + ').';
   }
 
-  async function write(tour, data) {
+  async function write(tour, data, create) {
     const u = await user();
     const f = await init();
-    await f.fs.setDoc(f.fs.doc(f.db, COLL, tour.live.id), {
-      owner: u.uid,
-      name: tour.name || 'Tour',
-      data,
-      updatedAt: f.fs.serverTimestamp(),
-    });
+    const ref = f.fs.doc(f.db, COLL, tour.live.id);
+    const fields = { name: tour.name || 'Tour', data, updatedAt: f.fs.serverTimestamp() };
+    if (create) {
+      // Tours kept in an account record which tour they belong to, so any editor can update the link.
+      await f.fs.setDoc(ref, Object.assign({ owner: u.uid }, tour.cloud ? { tourId: tour.id } : {}, fields));
+    } else {
+      try { await f.fs.updateDoc(ref, fields); }
+      catch (e) {
+        if (!/not-found/.test(e.code || '')) throw e;
+        await f.fs.setDoc(ref, Object.assign({ owner: u.uid }, tour.cloud ? { tourId: tour.id } : {}, fields));
+      }
+    }
     tour.live.hash = hash(data);
     tour.live.syncedAt = Date.now();
   }
@@ -95,7 +104,7 @@
     setStatus('syncing');
     tour.live = { id: newId(), opts: Object.assign({}, opts), hash: null, syncedAt: null };
     try {
-      await write(tour, dataFor(tour));
+      await write(tour, dataFor(tour), true);
       Store.save(true);
       setStatus('synced');
       return linkFor(tour);
@@ -161,6 +170,7 @@
   const Live = {
     sdk: SDK,
     init,
+    hash,
     viewing: null,      // id of the live tour being viewed (viewer mode), else null
     status,
     configured, start, stop, subscribe, linkFor, friendlyError,

@@ -357,6 +357,116 @@
     </section>` : '<div class="empty">No expenses yet. Log them from each day page as you go — gas, food, tolls, whatever.</div>'}`;
   }
 
+  /* ---------- Account ---------- */
+  function membersCard(t) {
+    if (!window.Cloud || Cloud.state === 'off') return '';
+    if (Cloud.state !== 'signed-in') {
+      return `<section class="card"><div class="card-h"><h2>Band &amp; Crew</h2></div>
+        <p class="muted">Sign in to keep tours in your account and let the band edit them too.</p>
+        <a class="btn btn-primary btn-sm" href="#/account">Sign in</a></section>`;
+    }
+    if (!t.cloud) {
+      return `<section class="card"><div class="card-h"><h2>Band &amp; Crew</h2></div>
+        <p class="muted">"${e(t.name)}" is only on this device. Save it to your account to invite the band.</p>
+        ${t.uploadBlocked ? '' : `<button class="btn btn-primary btn-sm" data-act="cloud-upload" data-id="${t.id}">Save to account</button>`}</section>`;
+    }
+    const me = Cloud.user.uid;
+    const owner = t.role === 'owner';
+    const members = Object.entries(t.members || {}).sort((a, b) => (a[1].role === 'owner' ? -1 : 1) - (b[1].role === 'owner' ? -1 : 1));
+    return `<section class="card" id="members-card">
+      <div class="card-h"><h2>Band &amp; Crew</h2><span class="muted small">${e(t.name)}</span></div>
+      <div class="member-list">
+        ${members.map(([uid, m]) => `
+        <div class="member">
+          <div class="avatar">${e((m.name || m.email || '?').trim()[0].toUpperCase())}</div>
+          <div class="member-main"><strong>${e(m.name || m.email)}</strong>${uid === me ? ' <span class="muted small">(you)</span>' : ''}<div class="small muted">${e(m.email)}</div></div>
+          <span class="badge ${m.role === 'owner' ? 'badge-show' : 'badge-off'}">${m.role === 'owner' ? 'Owner' : 'Editor'}</span>
+          ${owner && uid !== me ? `<button class="x" data-act="remove-member" data-uid="${e(uid)}" title="Remove">×</button>` : ''}
+        </div>`).join('')}
+        ${(t.invites || []).map((em) => `
+        <div class="member is-invite">
+          <div class="avatar">✉</div>
+          <div class="member-main"><strong>${e(em)}</strong><div class="small muted">Invited · joins when they sign in with this email</div></div>
+          <span class="badge badge-travel">Invited</span>
+          ${owner ? `<button class="x" data-act="cancel-invite" data-email="${e(em)}" title="Cancel invite">×</button>` : ''}
+        </div>`).join('')}
+      </div>
+      ${owner ? `
+      <form class="inline-form" data-form="invite">
+        <input name="email" type="email" placeholder="Bandmate's email" required autocomplete="off">
+        <button class="btn btn-primary btn-sm" type="submit">Invite to edit</button>
+      </form>
+      <div id="invite-note"></div>
+      <p class="small muted">Editors can change everything in this tour. Only you can invite or remove people or delete the tour.</p>`
+      : '<p class="small muted">Only the owner can invite or remove people.</p>'}
+    </section>`;
+  }
+
+  function inviteNote(email) {
+    const url = Share.base();
+    const msg = `You're invited to help manage ${Store.settings().bandName}'s tour "${Store.tour().name}". Open ${url} → Account, and sign in with ${email} (Google or email). The tour shows up automatically.`;
+    return `<div class="invite-note"><div class="small">Send them this so they know what to do:</div>
+      <textarea readonly rows="3" id="invite-msg">${e(msg)}</textarea>
+      <div class="btn-row"><button class="btn btn-sm" data-act="copy-invite">Copy message</button>
+      ${navigator.share ? '<button class="btn btn-sm" data-act="share-invite">Share…</button>' : ''}</div></div>`;
+  }
+
+  function syncLine() {
+    const st = Cloud.status;
+    if (st === 'syncing') return '<span class="dot dot-amber"></span> Syncing…';
+    if (st === 'offline') return '<span class="dot dot-amber"></span> Offline: changes are saved here and will sync when you have signal.';
+    if (st === 'error') return `<span class="dot dot-red"></span> ${e(Cloud.error || 'Sync problem')}`;
+    return '<span class="dot dot-green"></span> All changes synced.';
+  }
+
+  function account(mode) {
+    if (!window.Cloud || Cloud.state === 'off') {
+      return `<section class="hero"><h1 class="hero-title-static">Account</h1></section>
+        <div class="empty">Accounts aren't set up on this copy of the app.</div>`;
+    }
+    if (Cloud.state === 'signed-in') {
+      const u = Cloud.user;
+      const tours = Store.ownTours().filter((t) => t.cloud);
+      return `<section class="hero"><h1 class="hero-title-static">Account</h1></section>
+      <section class="card">
+        <div class="acct-head">
+          <div class="avatar avatar-lg">${e((u.name || u.email)[0].toUpperCase())}</div>
+          <div><strong>${e(u.name)}</strong><div class="muted">${e(u.email)}</div>
+            <div class="small muted">Signed in with ${u.provider === 'google.com' ? 'Google' : 'email'}</div></div>
+        </div>
+        <div class="live-status small" id="cloud-status">${syncLine()}</div>
+        ${!u.verified && u.provider !== 'google.com' ? `
+        <div class="verify-box">
+          <strong>Verify your email</strong>
+          <div class="small muted">We sent a link to ${e(u.email)}. You need to verify before you can join tours you're invited to.</div>
+          <div class="btn-row"><button class="btn btn-sm" data-act="verify-check">I've verified</button><button class="btn btn-sm" data-act="verify-resend">Resend email</button></div>
+        </div>` : ''}
+        <p class="small muted">${tours.length} tour${tours.length === 1 ? '' : 's'} in your account. They sync to every device you sign in on.</p>
+        <div class="btn-row"><a class="btn btn-sm" href="#/tours">Tours &amp; band</a><button class="btn btn-sm btn-danger" data-act="sign-out">Sign out</button></div>
+      </section>`;
+    }
+    const signup = mode === 'signup';
+    return `<section class="hero"><h1 class="hero-title-static">${signup ? 'Create account' : 'Sign in'}</h1>
+      <div class="hero-sub">Keep your tours in your account, use them on every device, and let the band edit them.</div></section>
+    <section class="card auth-card">
+      ${Cloud.isElectron ? '' : `
+      <button class="btn btn-google" data-act="google-signin"><span class="g">G</span> Continue with Google</button>
+      <div class="or"><span>or use email</span></div>`}
+      <form data-form="${signup ? 'signup' : 'signin'}" class="auth-form">
+        ${signup ? '<label class="fld"><span>Your name</span><input name="name" autocomplete="name" placeholder="Mike" required></label>' : ''}
+        <label class="fld"><span>Email</span><input name="email" type="email" autocomplete="email" required></label>
+        <label class="fld"><span>Password</span><input name="password" type="password" autocomplete="${signup ? 'new-password' : 'current-password'}" minlength="6" required></label>
+        <div class="auth-error small" id="auth-error"></div>
+        <button class="btn btn-primary" type="submit">${signup ? 'Create account' : 'Sign in'}</button>
+      </form>
+      <div class="auth-links small">
+        ${signup ? '<a href="#/account">Already have an account? Sign in</a>' : '<a href="#/account/signup">New here? Create an account</a> · <a href="#" data-act="reset-password">Forgot password?</a>'}
+      </div>
+      ${Cloud.isElectron ? '<p class="small muted">Google sign-in isn\'t available in the desktop app. Use email, or sign in with Google on the website.</p>' : ''}
+      <p class="small muted">Tours already on this device are saved to your account when you sign in.</p>
+    </section>`;
+  }
+
   /* ---------- Tours / settings / backup ---------- */
   function tours() {
     const s = Store.settings();
@@ -366,20 +476,32 @@
     <section class="card">
       <div class="card-h"><h2>Tours</h2></div>
       <div class="tour-list">
-        ${Store.tours().map((t) => `
+        ${Store.tours().map((t) => {
+          const signedIn = window.Cloud && Cloud.state === 'signed-in';
+          const where = t.cloud
+            ? `☁ In your account · ${t.role === 'owner' ? 'Owner' : 'Editor'}${t.members ? ` · ${Object.keys(t.members).length} member${Object.keys(t.members).length === 1 ? '' : 's'}` : ''}`
+            : (t.uploadBlocked ? 'On this device only (this tour is in someone else\'s account; ask them to invite you)' : 'On this device only');
+          const first = t.days.length ? ' · ' + e(U.fmtDate([...t.days].sort((a, b) => a.date.localeCompare(b.date))[0].date, { month: 'short', day: 'numeric', year: 'numeric' })) : '';
+          return `
         <div class="tour-item ${t.id === cur.id ? 'is-current' : ''}">
-          <div><strong>${e(t.name)}</strong><div class="small muted">${t.days.length} dates${t.days.length ? ' · ' + e(U.fmtDate([...t.days].sort((a, b) => a.date.localeCompare(b.date))[0].date, { month: 'short', day: 'numeric', year: 'numeric' })) : ''}</div></div>
+          <div><strong>${e(t.name)}</strong><div class="small muted">${t.days.length} dates${first}</div><div class="small ${t.cloud ? 'cloud-yes' : 'muted'}">${e(where)}</div></div>
           <div class="btn-row">
             ${t.id === cur.id ? '<span class="badge badge-show">Current</span>' : `<button class="btn btn-sm" data-act="switch-tour" data-id="${t.id}">Open</button>`}
-            <button class="btn btn-sm btn-danger" data-act="delete-tour" data-id="${t.id}">Delete</button>
+            ${signedIn && !t.cloud && !t.uploadBlocked ? `<button class="btn btn-sm" data-act="cloud-upload" data-id="${t.id}">Save to account</button>` : ''}
+            ${t.cloud && t.role !== 'owner'
+              ? `<button class="btn btn-sm btn-danger" data-act="leave-tour" data-id="${t.id}">Leave</button>`
+              : `<button class="btn btn-sm btn-danger" data-act="delete-tour" data-id="${t.id}">Delete</button>`}
           </div>
-        </div>`).join('')}
+        </div>`;
+        }).join('')}
       </div>
       <form class="inline-form" data-form="new-tour">
         <input name="name" placeholder="New tour name (e.g. Spring 2027 Midwest)" required>
         <button class="btn btn-primary btn-sm" type="submit">Create tour</button>
       </form>
     </section>
+
+    ${membersCard(cur)}
 
     <section class="card">
       <div class="card-h"><h2>Settings</h2></div>
@@ -465,6 +587,7 @@
   }
 
   window.Views = {
+    account, membersCard, inviteNote, syncLine,
     flyerPanel, flyerMeta,
     link, dayRow, field, timeField, card, travelSection, timelineHTML,
     overview, day, expenses, tours, print,

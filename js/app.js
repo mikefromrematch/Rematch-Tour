@@ -82,7 +82,7 @@
       id = parts[1];
     }
     const inViewer = !!Live.viewing;
-    if (inViewer && (view === 'expenses' || view === 'tours')) view = 'overview';
+    if (inViewer && (view === 'expenses' || view === 'tours' || view === 'account')) view = 'overview';
     const keep = ctx.keepScroll || (view === 'day' && ctx.view === 'day' && ctx.day && ctx.day.id === id);
     ctx.keepScroll = false;
     const scroll = window.scrollY;
@@ -118,6 +118,9 @@
       app.innerHTML = Views.expenses();
     } else if (view === 'tours') {
       app.innerHTML = Views.tours();
+    } else if (view === 'account') {
+      if (window.Cloud && Cloud.state !== 'off') Cloud.boot();
+      app.innerHTML = Views.account(id);
     } else if (view === 'print' || view === 'print-all') {
       let days;
       if (view === 'print') { const d = Store.day(id); days = d ? [d] : []; }
@@ -147,6 +150,67 @@
     if (d) location.replace(Views.link('/day/' + d.id));
     else { U.toast(days.length ? 'No dates today or coming up' : 'Add some dates first'); location.replace(Views.link('/')); }
   }
+
+  /* ---------- Accounts ---------- */
+  function authBusy(on) {
+    U.$$('.auth-card button, .auth-card input', app).forEach((el) => { el.disabled = on; });
+    const err = document.getElementById('auth-error');
+    if (err && on) err.textContent = '';
+  }
+  function authFail(e) {
+    authBusy(false);
+    const err = document.getElementById('auth-error');
+    const msg = Cloud.friendly(e);
+    if (err) err.textContent = msg; else U.toast(msg);
+  }
+  function afterSignIn() {
+    U.toast('Signed in');
+    if (location.hash.startsWith('#/account')) location.hash = '#/account';
+    route();
+  }
+
+  function setAccountNav() {
+    const a = document.getElementById('nav-account');
+    if (!a) return;
+    const on = window.Cloud && Cloud.state === 'signed-in';
+    a.textContent = on ? 'Account' : 'Sign in';
+    a.hidden = !window.Cloud || Cloud.state === 'off';
+    a.classList.toggle('is-signed-in', !!on);
+  }
+
+  // Re-render when the cloud changes something, but never while someone is typing.
+  function cloudRerender() {
+    const el = document.activeElement;
+    const typing = el && app.contains(el) && /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName);
+    if (typing) { ctx.pendingRemote = true; return; }
+    ctx.pendingRemote = false;
+    if (Live.viewing) return;
+    ctx.keepScroll = true;
+    route();
+  }
+  app.addEventListener('focusout', () => {
+    setTimeout(() => {
+      const el = document.activeElement;
+      if (ctx.pendingRemote && !(el && app.contains(el) && /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName))) cloudRerender();
+    }, 250);
+  });
+
+  window.addEventListener('cloud', (ev) => {
+    const d = ev.detail;
+    if (d.type === 'auth') {
+      setAccountNav();
+      if (['account', 'tours'].includes(ctx.view)) cloudRerender();
+    } else if (d.type === 'change') {
+      if (ctx.view === 'day' && ctx.day && d.dayIds && d.tourId && !d.dayIds.includes(ctx.day.id) && !d.tours) {
+        // Another day changed; only the prev/next labels could differ. Skip the re-render.
+        return;
+      }
+      cloudRerender();
+    } else if (d.type === 'status') {
+      const el = document.getElementById('cloud-status');
+      if (el) el.innerHTML = Views.syncLine();
+    }
+  });
 
   /* ---------- Flyer import ---------- */
   function renderFlyer() {
@@ -650,10 +714,31 @@
     }
 
     if (kind === 'new-tour') {
-      Store.addTour(data.name.trim());
+      const t = Store.addTour(data.name.trim());
       U.toast('Tour created');
+      if (window.Cloud && Cloud.state === 'signed-in') Cloud.uploadTour(t).catch((e) => console.warn(e));
       location.hash = '#/';
       route();
+    }
+
+    if (kind === 'signin' || kind === 'signup') {
+      authBusy(true);
+      const p = kind === 'signin'
+        ? Cloud.signInEmail(data.email.trim(), data.password)
+        : Cloud.signUpEmail(data.email.trim(), data.password, (data.name || '').trim());
+      p.then(afterSignIn).catch(authFail);
+      return;
+    }
+
+    if (kind === 'invite') {
+      const t = Store.tour();
+      const email = data.email.trim().toLowerCase();
+      Cloud.invite(t, email).then(() => {
+        U.toast('Invited');
+        const note = document.getElementById('invite-note');
+        if (note) note.innerHTML = Views.inviteNote(email);
+        f.reset();
+      }).catch((e) => U.toast(e.code ? Cloud.friendly(e) : e.message));
     }
   });
 
@@ -738,11 +823,75 @@
       case 'switch-tour': Store.setTour(b.dataset.id); location.hash = '#/'; break;
       case 'delete-tour': {
         const t = Store.tours().find((x) => x.id === b.dataset.id);
-        if (t && confirm(`Delete the tour "${t.name}" and all ${t.days.length} dates? Export a backup first if unsure.`)) {
+        if (!t) break;
+        if (t.cloud) {
+          const others = Object.keys(t.members || {}).length - 1;
+          if (confirm(`Delete "${t.name}" and all ${t.days.length} dates from your account${others > 0 ? ` and for the ${others} other ${others === 1 ? 'person' : 'people'} on it` : ''}? This can't be undone. Export a backup first if unsure.`)) {
+            Cloud.deleteTourCloud(t).then(() => { U.toast('Tour deleted'); route(); }).catch((e) => U.toast(Cloud.friendly(e)));
+          }
+        } else if (confirm(`Delete the tour "${t.name}" and all ${t.days.length} dates? Export a backup first if unsure.`)) {
           Store.deleteTour(t.id); route();
         }
         break;
       }
+      case 'leave-tour': {
+        const t = Store.tours().find((x) => x.id === b.dataset.id);
+        if (t && confirm(`Leave "${t.name}"? It will be removed from your devices. The owner can invite you again.`)) {
+          Cloud.leaveTour(t).then(() => { U.toast('You left the tour'); route(); }).catch((e) => U.toast(Cloud.friendly(e)));
+        }
+        break;
+      }
+      case 'cloud-upload': {
+        const t = Store.tours().find((x) => x.id === b.dataset.id);
+        if (!t) break;
+        b.disabled = true;
+        Cloud.uploadTour(t).then(() => { U.toast('Saved to your account'); ctx.keepScroll = true; route(); })
+          .catch((e) => { b.disabled = false; U.toast(/permission/.test(e.code || '') ? "This tour is already in someone else's account. Ask them to invite you." : Cloud.friendly(e)); ctx.keepScroll = true; route(); });
+        break;
+      }
+      case 'remove-member': {
+        const t = Store.tour();
+        const m = (t.members || {})[b.dataset.uid];
+        if (m && confirm(`Remove ${m.name || m.email} from "${t.name}"? They'll lose access right away.`)) {
+          Cloud.removeMember(t, b.dataset.uid).then(() => U.toast('Removed')).catch((e) => U.toast(Cloud.friendly(e)));
+        }
+        break;
+      }
+      case 'cancel-invite':
+        Cloud.cancelInvite(Store.tour(), b.dataset.email).then(() => U.toast('Invite cancelled')).catch((e) => U.toast(Cloud.friendly(e)));
+        break;
+      case 'copy-invite': {
+        const el = document.getElementById('invite-msg');
+        if (el) { el.select(); navigator.clipboard.writeText(el.value).then(() => U.toast('Copied'), () => { document.execCommand('copy'); U.toast('Copied'); }); }
+        break;
+      }
+      case 'share-invite': {
+        const el = document.getElementById('invite-msg');
+        if (el) navigator.share({ text: el.value }).catch(() => {});
+        break;
+      }
+      case 'google-signin':
+        authBusy(true);
+        Cloud.signInGoogle().then(afterSignIn).catch(authFail);
+        break;
+      case 'reset-password': {
+        ev.preventDefault();
+        const em = (app.querySelector('[name=email]') || {}).value || prompt('Email for your account:');
+        if (!em) break;
+        Cloud.resetPassword(em.trim()).then(() => U.toast('Password reset email sent')).catch(authFail);
+        break;
+      }
+      case 'verify-resend':
+        Cloud.resendVerification().then(() => U.toast('Verification email sent')).catch((e) => U.toast(Cloud.friendly(e)));
+        break;
+      case 'verify-check':
+        Cloud.refreshVerified().then((ok) => { U.toast(ok ? 'Email verified' : 'Not verified yet: click the link in the email first'); route(); });
+        break;
+      case 'sign-out':
+        if (confirm('Sign out? Tours in your account will be removed from this device (they stay in your account). Tours only on this device stay here.')) {
+          Cloud.signOut().then(() => { U.toast('Signed out'); location.hash = '#/'; route(); });
+        }
+        break;
       case 'export':
         U.download(`rematch-tour-backup-${U.today()}.json`, Store.exportJSON());
         break;
@@ -767,6 +916,7 @@
   }
 
   window.addEventListener('hashchange', route);
+  setAccountNav();
   window.addEventListener('afterprint', () => {});
   route();
 

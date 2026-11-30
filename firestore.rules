@@ -1,34 +1,115 @@
 rules_version = '2';
 
-// Live share links for Rematch Tour.
-// Anyone with a link can read that one tour. Nobody can list tours.
-// Only the device that created a link (its anonymous sign-in) can update or delete it.
+// Rematch Tour security rules.
+//
+// tours/{tourId}            one tour: name, owner, members, invites, live link
+// tours/{tourId}/days/{id}  one day of that tour (JSON in `data`)
+// liveTours/{shareId}       read-only live share links
+//
+// - Only members of a tour can read or edit it and its days.
+// - Only the owner can invite, remove people, or delete the tour.
+// - Someone invited by email can add themselves once they sign in with that (verified) email.
+// - Anyone with a live link can read that one link; nobody can list links.
 service cloud.firestore {
   match /databases/{database}/documents {
+
+    function signedIn() {
+      return request.auth != null && request.auth.token.firebase.sign_in_provider != 'anonymous';
+    }
+    function tourMember(tourId) {
+      return request.auth != null
+        && request.auth.uid in get(/databases/$(database)/documents/tours/$(tourId)).data.memberUids;
+    }
+
+    match /tours/{tourId} {
+      function uid() { return request.auth.uid; }
+      function isMember() { return signedIn() && uid() in resource.data.memberUids; }
+      function isOwner() { return signedIn() && resource.data.ownerUid == uid(); }
+      function invited() {
+        return signedIn() && request.auth.token.email_verified == true
+          && request.auth.token.email in resource.data.invites;
+      }
+      function changed() { return request.resource.data.diff(resource.data).affectedKeys(); }
+      function okSize() { return request.resource.data.name is string && request.resource.data.name.size() < 200; }
+
+      allow get: if isMember() || invited();
+      allow list: if signedIn() && (uid() in resource.data.memberUids
+        || (request.auth.token.email_verified == true && request.auth.token.email in resource.data.invites));
+
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(['name', 'ownerUid', 'memberUids', 'members', 'invites', 'live', 'createdAt', 'updatedAt'])
+        && request.resource.data.ownerUid == uid()
+        && request.resource.data.memberUids == [uid()]
+        && request.resource.data.members.keys().hasOnly([uid()])
+        && request.resource.data.members[uid()].role == 'owner'
+        && request.resource.data.invites == []
+        && okSize();
+
+      allow update: if okSize() && (
+        // Owner: anything except handing off ownership; must stay a member.
+        (isOwner()
+          && request.resource.data.ownerUid == resource.data.ownerUid
+          && uid() in request.resource.data.memberUids
+          && request.resource.data.members[uid()].role == 'owner')
+        // Editors: tour name and live link only.
+        || (isMember() && changed().hasOnly(['name', 'live', 'updatedAt']))
+        // Accepting an invite: add yourself as an editor and remove your invite.
+        || (invited()
+          && changed().hasOnly(['memberUids', 'members', 'invites'])
+          && request.resource.data.memberUids == resource.data.memberUids.concat([uid()])
+          && request.resource.data.invites == resource.data.invites.removeAll([request.auth.token.email])
+          && request.resource.data.members.diff(resource.data.members).affectedKeys().hasOnly([uid()])
+          && request.resource.data.members[uid()].role == 'editor')
+        // Leaving: an editor removes themselves.
+        || (isMember() && !isOwner()
+          && changed().hasOnly(['memberUids', 'members'])
+          && request.resource.data.memberUids == resource.data.memberUids.removeAll([uid()])
+          && request.resource.data.members.diff(resource.data.members).affectedKeys().hasOnly([uid()])
+          && !(uid() in request.resource.data.members))
+      );
+
+      allow delete: if isOwner();
+
+      match /days/{dayId} {
+        allow read: if tourMember(tourId);
+        allow create, update: if tourMember(tourId)
+          && request.resource.data.keys().hasOnly(['data', 'updatedAt', 'by'])
+          && request.resource.data.data is string
+          && request.resource.data.data.size() < 500000;
+        allow delete: if tourMember(tourId);
+      }
+    }
+
     match /liveTours/{shareId} {
+      function canManage(data) {
+        return request.auth != null && (data.owner == request.auth.uid
+          || (('tourId' in data) && tourMember(data.tourId)));
+      }
+      function validTour() {
+        return request.resource.data.keys().hasOnly(['owner', 'tourId', 'name', 'data', 'updatedAt'])
+          && request.resource.data.data is string
+          && request.resource.data.data.size() < 900000
+          && request.resource.data.name is string
+          && request.resource.data.name.size() < 200;
+      }
+
       allow get: if true;
       allow list: if false;
 
       allow create: if request.auth != null
         && shareId.size() >= 16
         && request.resource.data.owner == request.auth.uid
+        && (!('tourId' in request.resource.data) || tourMember(request.resource.data.tourId))
         && validTour();
 
-      allow update: if request.auth != null
-        && resource.data.owner == request.auth.uid
-        && request.resource.data.owner == request.auth.uid
+      allow update: if canManage(resource.data)
+        && request.resource.data.owner == resource.data.owner
+        && (!('tourId' in request.resource.data)
+            || (('tourId' in resource.data) && request.resource.data.tourId == resource.data.tourId)
+            || (!('tourId' in resource.data) && resource.data.owner == request.auth.uid && tourMember(request.resource.data.tourId)))
         && validTour();
 
-      allow delete: if request.auth != null
-        && resource.data.owner == request.auth.uid;
-
-      function validTour() {
-        return request.resource.data.keys().hasOnly(['owner', 'name', 'data', 'updatedAt'])
-          && request.resource.data.data is string
-          && request.resource.data.data.size() < 900000
-          && request.resource.data.name is string
-          && request.resource.data.name.size() < 200;
-      }
+      allow delete: if canManage(resource.data);
     }
 
     match /{document=**} {

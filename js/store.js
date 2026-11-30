@@ -118,6 +118,8 @@
     deleteDay(id) {
       const t = Store.tour();
       t.days = t.days.filter((d) => d.id !== id);
+      // Remember deletions in account tours so they reach the cloud even if made offline.
+      if (t.cloud) { t.deletedDayIds = (t.deletedDayIds || []).concat(id); }
       persist();
     },
     // The stop before this day (last place we slept or played), for directions.
@@ -157,6 +159,29 @@
       return tour;
     },
     hasTour(id) { return state.tours.some((t) => t.id === id); },
+    ownTour(id) { return state.tours.find((t) => t.id === id) || null; },
+    normalizeDay,
+
+    /* ---------- Used by cloud sync ---------- */
+    addTourObject(t) {
+      t.days = (t.days || []).map(normalizeDay);
+      // Drop the untouched starter tour once real tours arrive.
+      state.tours = state.tours.filter((x) => !(x.days.length === 0 && !x.cloud && /^(rematch tour|new tour)$/i.test(x.name) && !x.live));
+      state.tours.push(t);
+      if (!state.tours.find((x) => x.id === state.currentTourId)) state.currentTourId = t.id;
+      persist();
+      return t;
+    },
+    removeTourLocal(id) {
+      state.tours = state.tours.filter((t) => t.id !== id);
+      state = normalize(state);
+      persist();
+    },
+    // Save without notifying listeners (used after applying changes that came from the cloud).
+    saveQuiet() {
+      if (shared) return;
+      try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) { /* ignore */ }
+    },
 
     exportJSON() { return JSON.stringify({ app: 'rematch-tour', version: 1, exportedAt: new Date().toISOString(), ...state }, null, 2); },
     importJSON(text, mode) {
