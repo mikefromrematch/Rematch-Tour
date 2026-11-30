@@ -8,6 +8,7 @@
     units: 'mi',        // 'mi' | 'km'
     currency: '$',
     members: '',        // comma-separated, used for "paid by"
+    shareBase: '',      // web address share links point to (e.g. tour.yourband.com); blank = this site
   };
 
   function blankTour(name) {
@@ -58,10 +59,15 @@
   }
 
   let state = load();
+  // A tour someone shared with us, viewed read-only. Never written into `state`.
+  let shared = null;
 
+  const listeners = [];
   const persist = () => {
+    if (shared) return;
     try { localStorage.setItem(KEY, JSON.stringify(state)); }
-    catch (e) { U.toast('Could not save — storage full?'); }
+    catch (e) { U.toast('Could not save — storage full?'); return; }
+    listeners.forEach((fn) => { try { fn(); } catch (e) { console.error(e); } });
   };
   const persistSoon = U.debounce(persist, 250);
 
@@ -71,9 +77,12 @@
     save(now) { now ? persist() : persistSoon(); },
     flush() { persist(); },
 
-    settings() { return state.settings; },
+    settings() { return shared ? shared.settings : state.settings; },
+    ownSettings() { return state.settings; },
+    ownTours() { return state.tours; },
+    onPersist(fn) { listeners.push(fn); },
     tours() { return state.tours; },
-    tour() { return state.tours.find((t) => t.id === state.currentTourId); },
+    tour() { return shared ? shared.tour : state.tours.find((t) => t.id === state.currentTourId); },
     setTour(id) { state.currentTourId = id; persist(); },
 
     addTour(name) {
@@ -93,6 +102,7 @@
       return [...Store.tour().days].sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
     },
     day(id) {
+      if (shared) return shared.tour.days.find((x) => x.id === id) || null;
       for (const t of state.tours) {
         const d = t.days.find((x) => x.id === id);
         if (d) { if (t.id !== state.currentTourId) state.currentTourId = t.id; return d; }
@@ -122,6 +132,31 @@
       }
       return null;
     },
+
+    /* ---------- Shared (read-only) tours ---------- */
+    isShared() { return !!shared; },
+    shared() { return shared; },
+    setShared(payload) {
+      const tour = { id: payload.tour.id || U.uid(), name: payload.tour.name || 'Tour', days: (payload.tour.days || []).map(normalizeDay) };
+      shared = {
+        at: payload.at || null,
+        tour,
+        settings: Object.assign({}, DEFAULT_SETTINGS, { bandName: payload.band || DEFAULT_SETTINGS.bandName, clock: payload.clock || '12', units: payload.units || 'mi', currency: payload.currency || '$' }),
+      };
+    },
+    clearShared() { shared = null; },
+    // Copy the shared tour into this device's own tours.
+    saveSharedCopy() {
+      if (!shared) return null;
+      const tour = JSON.parse(JSON.stringify(shared.tour));
+      const existing = state.tours.findIndex((t) => t.id === tour.id);
+      if (existing >= 0) state.tours[existing] = tour; else state.tours.push(tour);
+      state.currentTourId = tour.id;
+      shared = null;
+      persist();
+      return tour;
+    },
+    hasTour(id) { return state.tours.some((t) => t.id === id); },
 
     exportJSON() { return JSON.stringify({ app: 'rematch-tour', version: 1, exportedAt: new Date().toISOString(), ...state }, null, 2); },
     importJSON(text, mode) {

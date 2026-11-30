@@ -9,28 +9,110 @@
     contacts: () => ({ id: U.uid(), role: '', name: '', phone: '', email: '' }),
   };
 
+  /* ---------- Live viewer state ---------- */
+  const viewer = { id: null, unsub: null, meta: null, error: null, raw: null };
+
+  function enterViewer(id) {
+    if (viewer.id === id) return;
+    exitViewer();
+    viewer.id = id;
+    Live.viewing = id;
+    document.body.classList.add('viewer');
+    // Show the last copy we saw right away (also covers no signal).
+    try {
+      const c = JSON.parse(localStorage.getItem('rematch-live:' + id));
+      if (c && c.payload) { Store.setShared(c.payload); viewer.raw = JSON.stringify(c.payload); viewer.meta = { updatedAt: c.updatedAt }; }
+    } catch (e) { /* ignore */ }
+    if (!Live.configured()) { viewer.error = 'not-configured'; return; }
+    const rerender = () => { if (viewer.id === id) { ctx.keepScroll = true; route(); } };
+    Live.subscribe(id, (res) => {
+      if (viewer.id !== id) return;
+      if (!res) {
+        viewer.error = 'gone';
+        Store.clearShared();
+        try { localStorage.removeItem('rematch-live:' + id); } catch (e) { /* ignore */ }
+        return rerender();
+      }
+      viewer.error = null;
+      viewer.meta = { updatedAt: res.updatedAt };
+      const raw = JSON.stringify(res.payload);
+      try { localStorage.setItem('rematch-live:' + id, JSON.stringify({ payload: res.payload, updatedAt: res.updatedAt })); } catch (e) { /* ignore */ }
+      if (raw === viewer.raw && Store.isShared()) {
+        const el = document.getElementById('viewer-updated');
+        if (el) el.textContent = 'updated ' + LiveViews.ago(res.updatedAt);
+        return;
+      }
+      viewer.raw = raw;
+      Store.setShared(res.payload);
+      rerender();
+    }, () => {
+      if (viewer.id !== id || Store.isShared()) return;
+      viewer.error = 'offline';
+      rerender();
+    }).then((unsub) => { if (viewer.id === id) viewer.unsub = unsub; else unsub(); })
+      .catch(() => { if (!Store.isShared()) { viewer.error = 'offline'; rerender(); } });
+  }
+
+  function exitViewer() {
+    if (!viewer.id) return;
+    if (viewer.unsub) viewer.unsub();
+    Object.assign(viewer, { id: null, unsub: null, meta: null, error: null, raw: null });
+    Live.viewing = null;
+    Store.clearShared();
+    document.body.classList.remove('viewer');
+  }
+
+  function setNavLinks() {
+    U.$('.brand').setAttribute('href', Views.link('/'));
+    U.$('[data-nav="overview"]').setAttribute('href', Views.link('/'));
+    U.$('[data-nav="today"]').setAttribute('href', Views.link('/today'));
+  }
+
   /* ---------- Routing ---------- */
   function route() {
     const parts = location.hash.replace(/^#\/?/, '').split('/');
-    const view = parts[0] || 'overview';
-    const id = parts[1];
-    const sameDay = view === 'day' && ctx.view === 'day' && ctx.day && ctx.day.id === id;
+    let view, id;
+    if (parts[0] === 'live' && parts[1]) {
+      enterViewer(parts[1]);
+      view = parts[2] || 'overview';
+      id = parts[3];
+    } else {
+      exitViewer();
+      view = parts[0] || 'overview';
+      id = parts[1];
+    }
+    const inViewer = !!Live.viewing;
+    if (inViewer && (view === 'expenses' || view === 'tours')) view = 'overview';
+    const keep = ctx.keepScroll || (view === 'day' && ctx.view === 'day' && ctx.day && ctx.day.id === id);
+    ctx.keepScroll = false;
     const scroll = window.scrollY;
 
     Store.flush();
     Suggest.close();
     ctx.view = view;
     ctx.day = null;
+    setNavLinks();
     document.body.classList.toggle('print-mode', view === 'print' || view === 'print-all');
     U.$$('[data-nav]').forEach((a) => a.classList.toggle('active', a.dataset.nav === (view === 'day' ? 'overview' : view)));
+
+    if (inViewer && !Store.isShared()) {
+      const msgs = {
+        gone: ['Link turned off', 'This tour is no longer being shared. Ask the band for a new link.'],
+        'not-configured': ['Not set up yet', "Live sharing isn't set up on this site yet."],
+        offline: ["Can't load the tour", 'Check your connection and try again.'],
+      };
+      const [t, b] = msgs[viewer.error] || ['Loading tour…', 'One moment.'];
+      app.innerHTML = LiveViews.viewerMessage(t, b);
+      return;
+    }
 
     if (view === 'today') return goToday();
 
     if (view === 'day') {
       const d = Store.day(id);
-      if (!d) { location.replace('#/'); return; }
+      if (!d) { location.replace(Views.link('/')); return; }
       ctx.day = d;
-      app.innerHTML = Views.day(d);
+      app.innerHTML = inViewer ? LiveViews.viewerDay(d, viewer.meta) : Views.day(d);
       mountDayMap(d);
     } else if (view === 'expenses') {
       app.innerHTML = Views.expenses();
@@ -40,25 +122,59 @@
       let days;
       if (view === 'print') { const d = Store.day(id); days = d ? [d] : []; }
       else days = Store.days();
-      if (!days.length) { location.replace('#/'); return; }
+      if (!days.length) { location.replace(Views.link('/')); return; }
       ctx.printIds = days.map((d) => d.id);
       renderPrint();
       fillMissingRoutes(days);
     } else {
       ctx.view = 'overview';
-      app.innerHTML = Views.overview();
+      if (inViewer) {
+        app.innerHTML = LiveViews.viewerOverview(viewer.meta);
+      } else {
+        app.innerHTML = Views.overview();
+        if (ctx.shareOpen) renderSharePanel();
+      }
       mountTourMap();
     }
-    window.scrollTo(0, sameDay ? scroll : 0);
+    window.scrollTo(0, keep ? scroll : 0);
   }
 
   function goToday() {
     const days = Store.days();
     const t = U.today();
     const d = days.find((x) => x.date === t) || days.find((x) => x.date > t);
-    if (d) location.replace('#/day/' + d.id);
-    else { U.toast(days.length ? 'No dates today or coming up' : 'Add some dates first'); location.replace('#/'); }
+    if (d) location.replace(Views.link('/day/' + d.id));
+    else { U.toast(days.length ? 'No dates today or coming up' : 'Add some dates first'); location.replace(Views.link('/')); }
   }
+
+  /* ---------- Share panel (owner) ---------- */
+  function renderSharePanel() {
+    const host = document.getElementById('share-host');
+    if (host) host.innerHTML = ctx.shareOpen ? LiveViews.sharePanel(Store.tour()) : '';
+  }
+
+  function readOpts() {
+    const o = Object.assign({}, LiveViews.DEFAULT_OPTS);
+    U.$$('[data-liveopt]', app).forEach((c) => { o[c.dataset.liveopt] = c.checked; });
+    return o;
+  }
+
+  async function copyText(text) {
+    try { await navigator.clipboard.writeText(text); return true; }
+    catch (e) {
+      const el = document.getElementById('live-url');
+      if (el) { el.select(); try { return document.execCommand('copy'); } catch (x) { return false; } }
+      return false;
+    }
+  }
+
+  window.addEventListener('live-status', () => {
+    const el = document.getElementById('live-status');
+    if (!el || Live.viewing) return;
+    const tour = Store.tour();
+    if (tour.live) el.innerHTML = LiveViews.statusText(tour);
+    else el.textContent = Live.status.state === 'syncing' ? 'Creating link…' : (Live.status.error || '');
+  });
 
   function renderPrint() {
     const days = ctx.printIds.map((id) => Store.day(id)).filter(Boolean);
@@ -332,6 +448,14 @@
     const t = ev.target;
     if (t.dataset.act === 'import') return handleImport(t);
     if (t.dataset.act === 'toggle-exp') { ctx.printExp = t.checked; renderPrint(); return; }
+    if (t.dataset.liveopt) {
+      const o = readOpts();
+      Store.ownSettings().shareOpts = o;
+      const tour = Store.tour();
+      if (tour.live) { tour.live.opts = o; U.toast('Updating live link…'); }
+      Store.save(true);
+      return;
+    }
     const isDay = writeBind(t);
     if (!isDay) return;
     const p = t.dataset.bind;
@@ -450,6 +574,36 @@
         }
         break;
       case 'do-print': window.print(); break;
+      case 'toggle-share':
+        ctx.shareOpen = !ctx.shareOpen;
+        renderSharePanel();
+        break;
+      case 'live-start': {
+        const tour = Store.tour();
+        const o = readOpts();
+        Store.ownSettings().shareOpts = o;
+        b.disabled = true;
+        Live.start(tour, o).then(() => {
+          U.toast('Live link created');
+          ctx.keepScroll = true;
+          route();
+        }).catch(() => { b.disabled = false; });
+        break;
+      }
+      case 'live-copy':
+        copyText(Live.linkFor(Store.tour())).then((ok) => U.toast(ok ? 'Link copied' : 'Select the link and copy it'));
+        break;
+      case 'live-native': {
+        const tour = Store.tour();
+        navigator.share({ title: `${Store.settings().bandName} — ${tour.name}`, text: `${Store.settings().bandName} tour dates`, url: Live.linkFor(tour) }).catch(() => {});
+        break;
+      }
+      case 'live-sync': Live.syncNow(); break;
+      case 'live-stop':
+        if (confirm('Stop sharing? The link will stop working for everyone you sent it to.')) {
+          Live.stop(Store.tour()).then(() => { U.toast('Sharing stopped'); ctx.keepScroll = true; route(); });
+        }
+        break;
       case 'switch-tour': Store.setTour(b.dataset.id); location.hash = '#/'; break;
       case 'delete-tour': {
         const t = Store.tours().find((x) => x.id === b.dataset.id);

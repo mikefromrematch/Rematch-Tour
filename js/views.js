@@ -1,6 +1,8 @@
 /* HTML for each screen. Inputs with data-bind="path" write straight into the current day. */
 (function () {
   const e = U.esc;
+  // Internal links: inside a live view they stay under #/live/<id>.
+  const link = (path) => (window.Live && Live.viewing ? `#/live/${Live.viewing}${path}` : `#${path}`);
 
   const CATEGORIES = ['Gas', 'Food', 'Lodging', 'Tolls', 'Parking', 'Van / Repairs', 'Gear', 'Merch', 'Supplies', 'Other'];
   const ROLES = ['Promoter', 'Venue Manager', 'Production Manager', 'FOH Engineer', 'Monitor Engineer', 'Hospitality', 'Box Office', 'Merch', 'Security', 'Booking Agent', 'Tour Manager'];
@@ -18,27 +20,16 @@
     <label class="fld"><span>${label}</span><input data-bind="${bind}" value="${e(val)}" ${attrs}></label>`;
   const timeField = (label, bind, val) => field(label, bind, val, 'type="time"');
 
-  /* ---------- Overview ---------- */
-  function overview() {
-    const tour = Store.tour();
-    const days = Store.days();
-    const today = U.today();
-    const shows = days.filter((d) => d.type === 'show').length;
-    const spent = days.reduce((a, d) => a + d.expenses.reduce((b, x) => b + (Number(x.amount) || 0), 0), 0);
-    const last = days.length ? days[days.length - 1].date : null;
-    const nextDate = last ? U.addDays(last, 1) : today;
-    const range = days.length ? `${U.fmtDate(days[0].date, { month: 'short', day: 'numeric' })} – ${U.fmtDate(last, { month: 'short', day: 'numeric', year: 'numeric' })}` : 'No dates yet';
-
-    const rows = days.map((d, i) => {
-      const keyTimes = [];
-      if (d.times.loadIn) keyTimes.push(`Load ${U.fmtTime(d.times.loadIn)}`);
-      const us = d.sets.find((s) => s.us);
-      if (us && us.start) keyTimes.push(`Set ${U.fmtTime(us.start)}`);
-      if (d.times.curfew) keyTimes.push(`Curfew ${U.fmtTime(d.times.curfew)}`);
-      const dt = U.parseDate(d.date);
-      const cls = ['day-row', 'type-' + d.type, d.date === today ? 'is-today' : '', d.date < today ? 'is-past' : ''].join(' ');
-      return `
-      <a class="${cls}" href="#/day/${d.id}">
+  function dayRow(d, i, today) {
+    const keyTimes = [];
+    if (d.times.loadIn) keyTimes.push(`Load ${U.fmtTime(d.times.loadIn)}`);
+    const us = d.sets.find((s) => s.us);
+    if (us && us.start) keyTimes.push(`Set ${U.fmtTime(us.start)}`);
+    if (d.times.curfew) keyTimes.push(`Curfew ${U.fmtTime(d.times.curfew)}`);
+    const dt = U.parseDate(d.date);
+    const cls = ['day-row', 'type-' + d.type, d.date === today ? 'is-today' : '', d.date < today ? 'is-past' : ''].join(' ');
+    return `
+      <a class="${cls}" href="${link('/day/' + d.id)}">
         <div class="dr-date">
           <span class="dow">${dt.toLocaleDateString(undefined, { weekday: 'short' })}</span>
           <span class="dnum">${dt.getDate()}</span>
@@ -51,12 +42,29 @@
         </div>
         <div class="dr-side"><span class="badge badge-${d.type}">${d.type === 'show' ? 'Show' : d.type === 'travel' ? 'Travel' : 'Off'}</span><span class="dr-n">#${i + 1}</span></div>
       </a>`;
-    }).join('');
+  }
+
+  /* ---------- Overview ---------- */
+  function overview() {
+    const tour = Store.tour();
+    const days = Store.days();
+    const today = U.today();
+    const shows = days.filter((d) => d.type === 'show').length;
+    const spent = days.reduce((a, d) => a + d.expenses.reduce((b, x) => b + (Number(x.amount) || 0), 0), 0);
+    const last = days.length ? days[days.length - 1].date : null;
+    const nextDate = last ? U.addDays(last, 1) : today;
+    const range = days.length ? `${U.fmtDate(days[0].date, { month: 'short', day: 'numeric' })} – ${U.fmtDate(last, { month: 'short', day: 'numeric', year: 'numeric' })}` : 'No dates yet';
+
+    const rows = days.map((d, i) => dayRow(d, i, today)).join('');
 
     return `
     <section class="hero">
-      <input class="hero-title" data-tbind="name" value="${e(tour.name)}" aria-label="Tour name">
+      <div class="hero-top">
+        <input class="hero-title" data-tbind="name" value="${e(tour.name)}" aria-label="Tour name">
+        <button class="btn ${tour.live ? 'btn-live' : ''}" data-act="toggle-share">${tour.live ? '● Live link' : 'Share tour'}</button>
+      </div>
       <div class="hero-sub">${e(range)}</div>
+      <div id="share-host"></div>
       <div class="stats">
         <div><strong>${days.length}</strong><span>Dates</span></div>
         <div><strong>${shows}</strong><span>Shows</span></div>
@@ -378,6 +386,7 @@
         <label class="fld"><span>Clock</span><select data-sbind="clock"><option value="12" ${s.clock === '12' ? 'selected' : ''}>12-hour (9:30 PM)</option><option value="24" ${s.clock === '24' ? 'selected' : ''}>24-hour (21:30)</option></select></label>
         <label class="fld"><span>Distance</span><select data-sbind="units"><option value="mi" ${s.units === 'mi' ? 'selected' : ''}>Miles</option><option value="km" ${s.units === 'km' ? 'selected' : ''}>Kilometers</option></select></label>
         <label class="fld"><span>Currency symbol</span><input data-sbind="currency" value="${e(s.currency)}" maxlength="4"></label>
+        <label class="fld"><span>Share link address <span class="muted">(optional)</span></span><input data-sbind="shareBase" value="${e(s.shareBase)}" placeholder="tour.yourbandsite.com"></label>
       </div>
     </section>
 
@@ -396,7 +405,7 @@
   function print(daysToPrint, withExpenses) {
     return `
     <div class="print-toolbar no-print">
-      <a class="btn btn-ghost" href="${daysToPrint.length === 1 ? '#/day/' + daysToPrint[0].id : '#/'}">‹ Back</a>
+      <a class="btn btn-ghost" href="${daysToPrint.length === 1 ? link('/day/' + daysToPrint[0].id) : link('/')}">‹ Back</a>
       <label class="chk"><input type="checkbox" data-act="toggle-exp" ${withExpenses ? 'checked' : ''}> Include expenses</label>
       <button class="btn btn-primary" data-act="do-print">Print${daysToPrint.length > 1 ? ` ${daysToPrint.length} sheets` : ''}</button>
     </div>
@@ -404,6 +413,7 @@
   }
 
   window.Views = {
+    link, dayRow, field, timeField, card, travelSection, timelineHTML,
     overview, day, expenses, tours, print,
     sections: { schedule: scheduleSection, sets: setsSection, contacts: contactsSection, expenses: expensesSection, travel: travelSection },
     timelineHTML, routeSummaryHTML,

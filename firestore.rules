@@ -1,0 +1,38 @@
+rules_version = '2';
+
+// Live share links for Rematch Tour.
+// Anyone with a link can read that one tour. Nobody can list tours.
+// Only the device that created a link (its anonymous sign-in) can update or delete it.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /liveTours/{shareId} {
+      allow get: if true;
+      allow list: if false;
+
+      allow create: if request.auth != null
+        && shareId.size() >= 16
+        && request.resource.data.owner == request.auth.uid
+        && validTour();
+
+      allow update: if request.auth != null
+        && resource.data.owner == request.auth.uid
+        && request.resource.data.owner == request.auth.uid
+        && validTour();
+
+      allow delete: if request.auth != null
+        && resource.data.owner == request.auth.uid;
+
+      function validTour() {
+        return request.resource.data.keys().hasOnly(['owner', 'name', 'data', 'updatedAt'])
+          && request.resource.data.data is string
+          && request.resource.data.data.size() < 900000
+          && request.resource.data.name is string
+          && request.resource.data.name.size() < 200;
+      }
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

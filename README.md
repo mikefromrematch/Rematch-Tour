@@ -18,6 +18,7 @@ It's a static web app with no build step and no account. It works on phones and 
 - **Maps and directions.** The overview has a map of the whole route with total miles and drive time. Each day page has a map of the drive from the previous stop to the venue to the hotel, with the distance and time. Buttons open the drive in Google Maps, Apple Maps or Waze.
 - **Expenses.** Log expenses as the day goes. The Expenses tab totals them by category and by who paid, and exports a CSV.
 - **Day sheets.** Print one clean black-and-white sheet per show, or print every sheet for the tour at once. Expenses can be included or left off.
+- **Live share link.** Tap **Share tour** to create a link for the band, crew, family, whoever. They get a read-only view of the dates, times, venues and directions, and it updates as soon as you change something. You choose whether contacts, notes, lodging, hotel confirmation numbers and expenses are included. **Stop sharing** turns the link off.
 - **Backup and share.** Export the whole tour to a file and import it on another phone.
 
 ## Download the app
@@ -40,9 +41,31 @@ The desktop app keeps its own data, separate from the browser. Move tours betwee
 
 **Locally.** Run `python3 -m http.server` in this folder and open `http://localhost:8000`.
 
+## Live share links (Firebase setup, one time)
+
+Live links use a free Firebase project to hold the shared copy of each tour.
+
+1. Go to https://console.firebase.google.com, click **Create a project**, name it `rematch-tour`. Turn Google Analytics off.
+2. **Build → Firestore Database → Create database.** Choose a US location and start in **production mode**.
+3. On the **Rules** tab, replace everything with the contents of [`firestore.rules`](firestore.rules) and click **Publish**.
+4. **Build → Authentication → Get started → Sign-in method → Anonymous → Enable → Save.**
+5. **Authentication → Settings → Authorized domains → Add domain:** `mikefromrematch.github.io` (and your own domain if you set one up, e.g. `tour.yourbandsite.com`).
+6. **Project settings** (gear icon) **→ Your apps → Web (`</>`)**. Register an app called `Rematch Tour` (no hosting) and copy the `firebaseConfig` values into [`js/firebase-config.js`](js/firebase-config.js).
+
+How it works: the device that creates a link is the one that keeps it updated, because it signs in to Firebase anonymously and only that sign-in can change the link. Anyone with the link can view that one tour. Nobody can list or browse other links. If you manage the tour from a different device later, make a new link there.
+
+## Using your own web address
+
+To make links look like `tour.yourbandsite.com/#/live/…` instead of the github.io address:
+
+1. In Shopify: **Settings → Domains → (your domain) → Domain settings → Edit DNS settings → Add custom record → CNAME**. Name `tour`, points to `mikefromrematch.github.io`.
+2. In this repo: **Settings → Pages → Custom domain** → `tour.yourbandsite.com` → Save. Tick **Enforce HTTPS** once it's available, which can take up to an hour.
+3. In the app: **Tours → Settings → Share link address** → `tour.yourbandsite.com`.
+4. Add `tour.yourbandsite.com` to Firebase's authorized domains (step 5 above).
+
 ## Where data lives
 
-Tour data is saved in the browser on each device (localStorage). Nothing is sent to a server. To share the tour with the band, use **Tours → Export backup** and import the file on the other phones. Export a backup now and then so you don't lose anything.
+Tour data is saved in the browser on each device (localStorage). Nothing is sent to a server unless you create a live share link, which uploads the shared parts of that one tour to Firebase. To share the tour with the band, use **Tours → Export backup** and import the file on the other phones. Export a backup now and then so you don't lose anything.
 
 Maps use OpenStreetMap tiles. Venue and hotel suggestions come from Photon (komoot). Addresses are looked up with Nominatim and drive times come from the public OSRM router. All of these are free and need no API key, but they need a connection. Without signal, everything except the maps keeps working.
 
@@ -54,10 +77,15 @@ css/app.css         dark UI
 css/print.css       day sheet layout and print styles
 js/util.js          helpers (dates, times, money)
 js/store.js         data model and storage
+js/share.js         what a shared tour includes, link address
+js/live.js          live links via Firebase (publish + follow)
+js/liveviews.js     share panel and read-only viewer
+js/firebase-config.js  Firebase project settings
 js/maps.js          maps, address lookup, routing, direction links
 js/daysheet.js      running order and printable day sheet
 js/views.js         screens
 js/app.js           routing and event handling
 sw.js               offline caching
+firestore.rules     Firebase security rules for live links
 desktop/            Mac/Windows app (Electron) that wraps the same web app
 ```
