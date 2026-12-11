@@ -50,7 +50,9 @@
   padding: 0.5in 0.6in; border-radius: 4px; box-shadow: 0 10px 40px rgba(0,0,0,.6);
   font-family: var(--head);
 }
-.sl-p-head { font: 600 10pt var(--body); color: #444; text-transform: uppercase; letter-spacing: .08em; border-bottom: 3px solid #111; padding-bottom: 6px; margin-bottom: 10px; }
+.sl-p-head { display: flex; align-items: center; justify-content: space-between; gap: 16px; font: 600 10pt var(--body); color: #444; text-transform: uppercase; letter-spacing: .08em; border-bottom: 3px solid #111; padding-bottom: 8px; margin-bottom: 10px; }
+.sl-p-logo { height: 0.5in; width: auto; flex: none; }
+.sl-p-head span { text-align: right; }
 .sl-p-list { list-style: none; margin: 0; padding: 0; }
 .sl-p-song { display: flex; gap: .35em; align-items: baseline; line-height: 1.08; text-transform: uppercase; font-weight: 700; break-inside: avoid; }
 .sl-p-n { flex: none; min-width: 1.3em; text-align: right; font-weight: 500; color: #888; font-size: .55em; }

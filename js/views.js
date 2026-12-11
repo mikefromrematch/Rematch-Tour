@@ -883,7 +883,10 @@
       <button class="btn btn-primary" data-act="do-print">Print setlist</button>
     </div>
     <div class="sheets"><div class="sl-sheet">
-      <div class="sl-p-head">${e(Store.settings().bandName || '')} · ${e(U.fmtDate(d.date, { weekday: 'short', month: 'short', day: 'numeric' }))}${where ? ' · ' + e(where) : ''}</div>
+      <div class="sl-p-head">
+        <img src="assets/logo-black.png" alt="${e(Store.settings().bandName || 'Rematch')}" class="sl-p-logo">
+        <span>${e(U.fmtDate(d.date, { weekday: 'short', month: 'short', day: 'numeric' }))}${where ? ' · ' + e(where) : ''}</span>
+      </div>
       ${rows ? `<ol class="sl-p-list">${rows}</ol>` : '<p class="sl-p-empty">No songs in this setlist yet.</p>'}
     </div></div>`;
   }
