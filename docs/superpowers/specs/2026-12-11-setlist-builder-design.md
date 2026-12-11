@@ -1,6 +1,6 @@
 # Setlist builder: design
 
-Date: 2026-12-11. Status: waiting for Mike's approval.
+Date: 2026-12-11. Status: approved and built (see docs/superpowers/plans/2026-12-11-setlist-builder.md). Print size ended up as floor(580/n) pt, 16–60, so 30 songs fit one page.
 
 ## Why
 
