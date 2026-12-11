@@ -8,6 +8,7 @@ rules_version = '2';
 // bandDocs/{docId}          a band document (rider, stage plot, input list, W-9, other)
 // bandDocs/{docId}/chunks/* the file, in pieces (Bytes)
 // publicDocs/{publicId}     venue link lookup: publicId -> docId
+// bandSongs/{songId}        one song in the band's catalog (setlist buttons)
 //
 // - Only members of a tour can read or edit it and its days.
 // - Any member can invite people (and cancel invites); only the owner can remove people or delete the tour.
@@ -210,6 +211,30 @@ service cloud.firestore {
         && (!existsAfter(target(resource.data.docId))
           || getAfter(target(resource.data.docId)).data.get('publicId', null) != publicId);
       allow update: if false;
+    }
+
+    // Band song catalog: one doc per song, readable by memberUids (the adder + everyone on
+    // their tours, kept current by the adder's device). Any reader can rename or remove a song.
+    match /bandSongs/{songId} {
+      function uid() { return request.auth.uid; }
+      function isReader() { return signedIn() && uid() in resource.data.memberUids; }
+      function changed() { return request.resource.data.diff(resource.data).affectedKeys(); }
+      function validSong(d) {
+        return d.keys().hasOnly(['title', 'ownerUid', 'memberUids', 'createdAt', 'updatedAt'])
+          && d.title is string && d.title.size() > 0 && d.title.size() <= 120
+          && d.ownerUid is string
+          && d.memberUids is list && d.memberUids.size() <= 300 && d.ownerUid in d.memberUids;
+      }
+
+      allow get, list: if isReader() || isAdmin();
+      allow create: if signedIn()
+        && validSong(request.resource.data)
+        && request.resource.data.ownerUid == uid();
+      allow update: if validSong(request.resource.data)
+        && request.resource.data.ownerUid == resource.data.ownerUid
+        && ((signedIn() && resource.data.ownerUid == uid()) || isAdmin()
+          || (isReader() && changed().hasOnly(['title', 'updatedAt'])));
+      allow delete: if isReader() || isAdmin();
     }
 
     match /{document=**} {
