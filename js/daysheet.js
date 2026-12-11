@@ -99,15 +99,19 @@
           ${block('Schedule', tlBody)}
           ${block('Set Times', setsBody)}
           ${block('Notes', day.notes ? `<div class="ds-notes">${e(day.notes)}</div>` : '')}
+          ${block(`Guest List${day.guests && day.guests.length ? ` (${ShowDay.guestCount(day)}${day.guestCap ? ' / ' + e(day.guestCap) : ''})` : ''}`, (day.guests || []).filter((g) => g.name.trim()).length
+            ? `<table class="ds-table">${day.guests.filter((g) => g.name.trim()).map((g) => `<tr><td><strong>${e(g.name)}</strong>${Number(g.plus) ? ` +${e(g.plus)}` : ''}</td><td class="muted">${e(g.note)}</td></tr>`).join('')}</table>` : '')}
         </div>
         <div class="ds-col">
           ${block('Venue', venueBody)}
+          ${block('Weather', ShowDay.weatherLine(day) ? `<div>${e(ShowDay.weatherLine(day))}</div>` : '')}
           ${block('Travel', travelBody)}
           ${block('Lodging', hotelBody)}
         </div>
       </div>
       ${block('Day of Show Contacts', contactsBody)}
       ${block('Expenses', expBody)}
+      ${opts.expenses && day.settlement && ShowDay.settle(day).hasDeal ? block('Settlement', `<div class="ds-settle">${ShowDay.settlementSummary(day)}</div>`) : ''}
       <footer class="ds-foot">${e(s.bandName)} · printed ${e(new Date().toLocaleString())}</footer>
     </article>`;
   }

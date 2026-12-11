@@ -17,6 +17,11 @@ It's a static web app with no build step and no account. It works on phones and 
 - **Import from flyer.** In **Add Dates**, tap **Import from flyer** and pick a photo, screenshot or PDF of the tour flyer. AI (Google Gemini, through Firebase) reads the dates, cities and venues and shows them for you to check before anything is added. Dates already on the tour get their blanks filled in instead of being duplicated, and you're warned if a printed weekday doesn't match the date.
 - **Scan an advance email.** On any day page, tap **Scan advance email** and pick one or more screenshots of the email (or a PDF of it). AI reads load-in, sound check, doors, curfew, set times for every band, other schedule items, day-of-show contacts, venue and hotel details, and notes like parking, WiFi, hospitality and guest list. You get a checklist to review and fix before anything is added. Anything that would overwrite what's already on the day starts unticked, contacts already on the day are filled in instead of duplicated, and you're warned if the email is for a different date. Use the same Firebase AI Logic setup as flyer import.
 - **Venue lookup.** Start typing a venue or hotel name and pick the right match from the list. That fills in the address and pins it on the map. If it isn't listed, type the address yourself.
+- **Advance checklist.** On each show day, start the standard checklist (contract, times, parking, hospitality, backline, merch, guest list, WiFi, settlement…) or add your own items. **Write advance email** drafts a message to the promoter listing what you have and asking about everything still unticked. Open it in Mail, copy it or share it.
+- **Guest list.** Names, +1s and notes for each show, with the number of spots you get. Send the list to the venue by email or text in one tap. It's printed on the day sheet.
+- **Settlement.** Enter the deal (guarantee, door split, or guarantee vs. door %), tickets, costs, merch and what you were actually paid. The app works out what you're owed, warns if you were paid short, and shows the night's total after expenses. The Expenses screen shows a tour profit and loss.
+- **Weather.** The forecast for each show day (about two weeks out): high and low, chance of rain or snow, and the weather at load-in, doors and your set. Weather data is from Open-Meteo.
+- **Receipt scanning.** In Expenses, tap **Scan receipt** and take a photo. AI fills in the amount, category, store and time for you to check before adding.
 - **Maps and directions.** The overview has a map of the whole route with total miles and drive time. Each day page has a map of the drive from the previous stop to the venue to the hotel, with the distance and time. Buttons open the drive in Google Maps, Apple Maps or Waze.
 - **Expenses.** Log expenses as the day goes. The Expenses tab totals them by category and by who paid, and exports a CSV.
 - **Day sheets.** Print one clean black-and-white sheet per show, or print every sheet for the tour at once. Expenses can be included or left off.
@@ -91,6 +96,7 @@ js/share.js         what a shared tour includes, link address
 js/live.js          live links via Firebase (publish + follow)
 js/cloud.js         accounts, cloud sync, band invites
 js/flyer.js         read tour dates from a flyer with Gemini
+js/showday.js       advance checklist & email, settlement, weather, receipts, guest list
 js/liveviews.js     share panel and read-only viewer
 js/firebase-config.js  Firebase project settings
 js/maps.js          maps, address lookup, routing, direction links

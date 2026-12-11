@@ -19,6 +19,9 @@
       const x = JSON.parse(JSON.stringify(d));
       delete x.route;
       ['schedule', 'sets', 'contacts', 'expenses'].forEach((k) => (x[k] || []).forEach((item) => { delete item.id; }));
+      delete x.settlement;
+      delete x.checklist;
+      if (!opts.guests) { x.guests = []; x.guestCap = ''; }
       if (!opts.contacts) x.contacts = [];
       if (!opts.expenses) x.expenses = [];
       if (!opts.notes) x.notes = '';

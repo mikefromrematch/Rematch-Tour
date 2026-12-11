@@ -9,8 +9,9 @@
     ['lodging', 'Lodging'],
     ['confirmation', 'Hotel confirmation numbers'],
     ['expenses', 'Expenses'],
+    ['guests', 'Guest list'],
   ];
-  const DEFAULT_OPTS = { contacts: true, notes: true, lodging: true, confirmation: false, expenses: false };
+  const DEFAULT_OPTS = { contacts: true, notes: true, lodging: true, confirmation: false, expenses: false, guests: false };
 
   function opts(tour) {
     return Object.assign({}, DEFAULT_OPTS, Store.ownSettings().shareOpts || {}, tour.live ? tour.live.opts : {});

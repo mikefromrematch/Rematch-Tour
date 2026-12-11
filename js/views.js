@@ -26,6 +26,8 @@
     const us = d.sets.find((s) => s.us);
     if (us && us.start) keyTimes.push(`Set ${U.fmtTime(us.start)}`);
     if (d.times.curfew) keyTimes.push(`Curfew ${U.fmtTime(d.times.curfew)}`);
+    const cl = d.checklist && d.checklist.length ? ShowDay.checklistProgress(d) : null;
+    if (cl) keyTimes.push(`Advance ${cl.done}/${cl.total}${cl.done === cl.total ? ' ✓' : ''}`);
     const dt = U.parseDate(d.date);
     const cls = ['day-row', 'type-' + d.type, d.date === today ? 'is-today' : '', d.date < today ? 'is-past' : ''].join(' ');
     return `
@@ -167,6 +169,10 @@
     const total = day.expenses.reduce((a, x) => a + (Number(x.amount) || 0), 0);
     const now = new Date();
     return `
+      <div class="receipt-bar">
+        <label class="btn btn-sm">📷 Scan receipt<input type="file" accept="image/*,application/pdf" data-act="receipt" hidden></label>
+        <span class="small muted" id="receipt-status">Snap a receipt and it fills in the form below.</span>
+      </div>
       <form class="exp-add" data-form="add-exp">
         <input type="time" name="time" value="${U.pad(now.getHours())}:${U.pad(now.getMinutes())}" aria-label="Time">
         <input name="category" placeholder="Category" list="dl-cat" required>
@@ -187,6 +193,122 @@
         </div>`).join('')}
       </div>
       <div class="exp-total">Day total <strong id="exp-total">${U.money(total)}</strong></div>`;
+  }
+
+  /* ---------- Advance checklist ---------- */
+  function checklistSection(day) {
+    if (!day.checklist.length) {
+      return `<p class="muted small">Track what's confirmed with the venue before the show, then send an advance email that asks about everything still open.</p>
+        <div class="btn-row"><button class="btn btn-sm btn-primary" data-act="cl-default">Use standard checklist</button>
+        <button class="btn btn-sm" data-act="cl-add">+ Add item</button></div>`;
+    }
+    const p = ShowDay.checklistProgress(day);
+    return `
+      <div class="cl-progress"><div class="bar"><span style="width:${Math.round(p.done / p.total * 100)}%"></span></div><span class="small"><strong>${p.done}</strong> of ${p.total} done</span></div>
+      <div class="cl-list">
+        ${day.checklist.map((c, i) => `
+        <div class="cl-item ${c.done ? 'is-done' : ''}">
+          <input type="checkbox" data-bind="checklist.${i}.done" ${c.done ? 'checked' : ''} aria-label="Done">
+          <input class="cl-label" data-bind="checklist.${i}.label" value="${e(c.label)}" placeholder="Something to confirm">
+          <button class="x" data-act="cl-del" data-i="${i}" aria-label="Remove">×</button>
+        </div>`).join('')}
+      </div>
+      <div class="btn-row">
+        <button class="btn btn-sm" data-act="cl-add">+ Add item</button>
+        <button class="btn btn-sm btn-primary" data-act="adv-email">✉ Write advance email</button>
+      </div>
+      <div id="advmail-host"></div>`;
+  }
+
+  function advanceMailPanel(day, toIdx) {
+    const recips = ShowDay.advanceRecipients(day);
+    const to = recips[toIdx || 0];
+    const m = ShowDay.advanceEmail(day, to);
+    return `<div class="mail-panel">
+      <div class="grid2">
+        <label class="fld"><span>To</span>${recips.length ? `<select data-act="adv-to">${recips.map((c, i) => `<option value="${i}" ${i === (toIdx || 0) ? 'selected' : ''}>${e(c.name || c.email)}${c.role ? ` (${e(c.role)})` : ''} — ${e(c.email)}</option>`).join('')}</select>` : '<input value="" placeholder="Add a contact with an email above" disabled>'}</label>
+        <label class="fld"><span>Subject</span><input id="advmail-subject" value="${e(m.subject)}"></label>
+      </div>
+      <label class="fld"><span>Message</span><textarea id="advmail-body" rows="14">${e(m.body)}</textarea></label>
+      <div class="btn-row">
+        ${to ? `<button class="btn btn-sm btn-primary" data-act="adv-mail-open" data-to="${e(to.email)}">Open in Mail</button>` : ''}
+        <button class="btn btn-sm" data-act="adv-mail-copy">Copy</button>
+        ${navigator.share ? '<button class="btn btn-sm" data-act="adv-mail-share">Share…</button>' : ''}
+        <button class="btn btn-sm btn-ghost" data-act="adv-mail-close">Close</button>
+      </div>
+      <p class="small muted">Questions come from the unticked checklist items and any missing times. Edit anything before sending.</p>
+    </div>`;
+  }
+
+  /* ---------- Guest list ---------- */
+  function guestsSection(day) {
+    const total = ShowDay.guestCount(day);
+    const cap = Number(day.guestCap) || 0;
+    return `
+      <div class="guest-head">
+        <label class="fld fld-inline"><span>Spots</span><input type="number" min="0" inputmode="numeric" data-bind="guestCap" value="${e(day.guestCap)}" placeholder="—"></label>
+        <div class="guest-count ${cap && total > cap ? 'over' : ''}" id="guest-count"><strong>${total}</strong>${cap ? ` / ${cap}` : ''} on the list${cap && total > cap ? ' — over the limit' : ''}</div>
+      </div>
+      <div class="list">
+        ${day.guests.map((g, i) => `
+        <div class="lrow lrow-guest">
+          <input data-bind="guests.${i}.name" value="${e(g.name)}" placeholder="Name">
+          <select data-bind="guests.${i}.plus" aria-label="Plus ones">${[0, 1, 2, 3, 4].map((n) => `<option value="${n}" ${Number(g.plus) === n ? 'selected' : ''}>${n ? '+' + n : 'no +1'}</option>`).join('')}</select>
+          <input data-bind="guests.${i}.note" value="${e(g.note)}" placeholder="Note (photo pass, family…)">
+          <button class="x" data-act="del" data-list="guests" data-i="${i}" aria-label="Remove">×</button>
+        </div>`).join('')}
+      </div>
+      <div class="btn-row">
+        <button class="btn btn-sm" data-act="add" data-list="guests">+ Add guest</button>
+        ${day.guests.some((g) => g.name.trim()) ? '<button class="btn btn-sm btn-primary" data-act="guest-send">Send list to venue</button>' : ''}
+      </div>
+      <div id="guestmail-host"></div>`;
+  }
+
+  function guestMailPanel(day) {
+    const m = ShowDay.guestMessage(day);
+    const to = ShowDay.advanceRecipients(day)[0];
+    return `<div class="mail-panel">
+      <label class="fld"><span>Message</span><textarea id="guestmail-body" rows="${Math.min(16, 8 + day.guests.length)}">${e(m.body)}</textarea></label>
+      <div class="btn-row">
+        ${to ? `<button class="btn btn-sm btn-primary" data-act="guest-mail-open" data-to="${e(to.email)}" data-subject="${e(m.subject)}">Email ${e(to.name || to.email)}</button>` : ''}
+        <button class="btn btn-sm" data-act="guest-mail-copy">Copy</button>
+        ${navigator.share ? '<button class="btn btn-sm" data-act="guest-mail-share">Text / share…</button>' : ''}
+        <button class="btn btn-sm btn-ghost" data-act="guest-mail-close">Close</button>
+      </div>
+    </div>`;
+  }
+
+  /* ---------- Settlement ---------- */
+  function settlementSection(day) {
+    const st = day.settlement;
+    const m = (label, path, val, attrs = '') => field(label, path, val, `type="number" step="0.01" inputmode="decimal" ${attrs}`);
+    return `
+      <div class="grid2">
+        <label class="fld"><span>Deal</span><select data-bind="settlement.deal">${ShowDay.DEALS.map(([k, l]) => `<option value="${k}" ${st.deal === k ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
+        ${st.deal !== 'door' ? m('Guarantee', 'settlement.guarantee', st.guarantee, 'placeholder="0.00"') : m('Bonus', 'settlement.bonus', st.bonus, 'placeholder="0.00"')}
+      </div>
+      ${st.deal !== 'guarantee' ? `<div class="grid2">
+        ${m('Our % of the door', 'settlement.pct', st.pct, 'placeholder="70"')}
+        ${m('Show costs deducted', 'settlement.costs', st.costs, 'placeholder="0.00"')}
+      </div>` : ''}
+      <div class="grid3">
+        ${m('Ticket price', 'settlement.price', st.price)}
+        ${field('Tickets sold', 'settlement.paid', st.paid, 'type="number" inputmode="numeric"')}
+        ${field('Comps', 'settlement.comps', st.comps, 'type="number" inputmode="numeric"')}
+      </div>
+      <div class="sub-h">Merch</div>
+      <div class="grid3">
+        ${m('Merch gross', 'settlement.merchGross', st.merchGross)}
+        ${m('Venue cut %', 'settlement.merchCutPct', st.merchCutPct)}
+        ${m('Card fees', 'settlement.merchFees', st.merchFees)}
+      </div>
+      <div class="grid2">
+        ${m('Amount received', 'settlement.received', st.received, 'placeholder="What they actually paid"')}
+        ${st.deal !== 'door' ? m('Bonus', 'settlement.bonus', st.bonus) : ''}
+      </div>
+      <div class="st-summary" id="settle-summary">${ShowDay.settlementSummary(day)}</div>
+      ${field('Settlement notes', 'settlement.notes', st.notes, 'placeholder="Who we settled with, cash/check/Venmo…"')}`;
   }
 
   function travelSection(day) {
@@ -261,8 +383,11 @@
         ${card('Running Order', 'timeline', timelineHTML(tl))}
         ${card('Schedule', 'schedule', scheduleSection(d))}
         ${isShow ? card('Set Times', 'sets', setsSection(d)) : ''}
+        ${isShow ? card('Advance', 'checklist', checklistSection(d), d.checklist.length ? `<span class="small muted">${ShowDay.checklistProgress(d).done}/${d.checklist.length}</span>` : '') : ''}
         ${card('Day of Show Contacts', 'contacts', contactsSection(d))}
+        ${isShow ? card('Guest List', 'guests', guestsSection(d)) : ''}
         ${card('Expenses', 'expenses', expensesSection(d))}
+        ${isShow ? card('Settlement', 'settlement', settlementSection(d)) : ''}
       </div>
       <div class="col">
         ${card('Show Info', 'info', `
@@ -283,6 +408,7 @@
             ${field('Capacity', 'venue.capacity', v.capacity)}
             ${field('Ages', 'venue.ages', v.ages, 'placeholder="21+ / All ages"')}
           </div>`)}
+        ${card('Weather', 'weather', '<div id="weather-box">' + ShowDay.weatherHTML(d, ShowDay.cachedWeather(d)) + '</div>')}
         ${card('Directions', 'travel', travelSection(d))}
         ${card('Lodging', 'hotel', `
           ${field('Hotel / Where we sleep', 'hotel.name', h.name, 'data-suggest="hotel" autocomplete="off" placeholder="Start typing — pick a match to fill the address"')}
@@ -315,6 +441,31 @@
   }
 
   /* ---------- Expenses report ---------- */
+  function pnlCard(days) {
+    const { rows, totals: t } = ShowDay.tourPnL(days);
+    const withMoney = rows.filter(({ r }) => r.hasDeal || r.spent);
+    if (!withMoney.length) return '';
+    const shows = withMoney.filter(({ r }) => r.hasDeal);
+    return `<section class="card">
+      <div class="card-h"><h2>Tour Profit &amp; Loss</h2>${t.pending ? `<span class="small muted">includes ${U.money(t.pending)} not yet received</span>` : ''}</div>
+      <div class="stats pnl-stats">
+        <div><strong>${U.money(t.income)}</strong><span>Show pay</span></div>
+        <div><strong>${U.money(t.merch)}</strong><span>Merch net</span></div>
+        <div><strong>−${U.money(t.spent)}</strong><span>Expenses</span></div>
+        <div class="${t.net < 0 ? 'neg' : 'pos'}"><strong>${U.money(t.net)}</strong><span>Net</span></div>
+      </div>
+      ${shows.length ? `<div class="table-wrap"><table class="tbl">
+        <thead><tr><th>Date</th><th>City</th><th class="amt">Pay</th><th class="amt">Merch</th><th class="amt">Expenses</th><th class="amt">Night</th></tr></thead>
+        <tbody>${withMoney.map(({ d, r }) => `<tr>
+          <td><a href="#/day/${d.id}">${e(U.fmtDate(d.date))}</a></td><td>${e(d.city)}</td>
+          <td class="amt">${r.hasDeal ? U.money(r.income) + (r.received == null && r.payout ? ' <span class="muted small">owed</span>' : '') : '—'}</td>
+          <td class="amt">${r.merchGross ? U.money(r.merchNet) : '—'}</td>
+          <td class="amt">${r.spent ? '−' + U.money(r.spent) : '—'}</td>
+          <td class="amt ${r.night < 0 ? 'neg' : ''}">${U.money(r.night)}</td></tr>`).join('')}
+        </tbody></table></div>` : '<p class="small muted">Fill in Settlement on each show day to see income here.</p>'}
+    </section>`;
+  }
+
   function expenses() {
     const days = Store.days();
     const all = [];
@@ -341,6 +492,7 @@
         <div><strong>${U.money(showDays ? total / showDays : 0)}</strong><span>Avg / day</span></div>
       </div>
     </section>
+    ${pnlCard(days)}
     ${all.length ? `
     <div class="day-grid">
       <section class="card"><div class="card-h"><h2>By Category</h2></div>${bars(group('category'))}</section>
@@ -677,7 +829,7 @@
     return `
     <div class="print-toolbar no-print">
       <a class="btn btn-ghost" href="${daysToPrint.length === 1 ? link('/day/' + daysToPrint[0].id) : link('/')}">‹ Back</a>
-      <label class="chk"><input type="checkbox" data-act="toggle-exp" ${withExpenses ? 'checked' : ''}> Include expenses</label>
+      <label class="chk"><input type="checkbox" data-act="toggle-exp" ${withExpenses ? 'checked' : ''}> Include expenses &amp; settlement</label>
       <button class="btn btn-primary" data-act="do-print">Print${daysToPrint.length > 1 ? ` ${daysToPrint.length} sheets` : ''}</button>
     </div>
     <div class="sheets">${daysToPrint.map((d) => DaySheet.sheet(d, { expenses: withExpenses })).join('')}</div>`;
@@ -688,7 +840,8 @@
     flyerPanel, flyerMeta, advancePanel,
     link, dayRow, field, timeField, card, travelSection, timelineHTML,
     overview, day, expenses, tours, print,
-    sections: { schedule: scheduleSection, sets: setsSection, contacts: contactsSection, expenses: expensesSection, travel: travelSection },
+    sections: { schedule: scheduleSection, sets: setsSection, contacts: contactsSection, expenses: expensesSection, travel: travelSection, checklist: checklistSection, guests: guestsSection, settlement: settlementSection },
+    advanceMailPanel, guestMailPanel, CATEGORIES,
     timelineHTML, routeSummaryHTML,
   };
 })();

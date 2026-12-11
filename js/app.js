@@ -7,6 +7,7 @@
     schedule: () => ({ id: U.uid(), time: '', label: '' }),
     sets: () => ({ id: U.uid(), band: '', start: '', end: '', us: false }),
     contacts: () => ({ id: U.uid(), role: '', name: '', phone: '', email: '' }),
+    guests: () => ({ id: U.uid(), name: '', plus: 0, note: '' }),
   };
 
   /* ---------- Live viewer state ---------- */
@@ -115,8 +116,10 @@
       ctx.day = d;
       app.innerHTML = inViewer ? LiveViews.viewerDay(d, viewer.meta) : Views.day(d);
       if (ctx.advance && ctx.advance.dayId !== d.id) ctx.advance = null;
+      if (ctx.toolsDay !== d.id) { ctx.advMailOpen = false; ctx.guestMailOpen = false; ctx.toolsDay = d.id; }
       if (!inViewer && ctx.advance) renderAdvance();
       mountDayMap(d);
+      if (!inViewer) { mountWeather(d); if (ctx.advMailOpen) renderAdvMail(); if (ctx.guestMailOpen) renderGuestMail(); }
     } else if (view === 'expenses') {
       app.innerHTML = Views.expenses();
     } else if (view === 'tours') {
@@ -328,6 +331,73 @@
     U.toast([added && `Added ${added} date${added === 1 ? '' : 's'}`, updated && `filled in ${updated}`].filter(Boolean).join(', ') || 'Nothing added');
     route();
     geocodeCities(touched.filter((d) => d.city && d.venue.lat == null));
+  }
+
+  /* ---------- Show-day tools ---------- */
+  function refreshChecklistBadge() {
+    const card = document.getElementById('sec-checklist');
+    if (!card || !ctx.day) return;
+    const h = card.querySelector('.card-h');
+    let badge = h.querySelector('.small');
+    const p = ShowDay.checklistProgress(ctx.day);
+    if (!p) { if (badge) badge.remove(); return; }
+    if (!badge) { badge = document.createElement('span'); badge.className = 'small muted'; h.appendChild(badge); }
+    badge.textContent = `${p.done}/${p.total}`;
+  }
+
+  function renderAdvMail() {
+    const host = document.getElementById('advmail-host');
+    if (host) host.innerHTML = ctx.advMailOpen && ctx.day ? Views.advanceMailPanel(ctx.day, ctx.advTo || 0) : '';
+    if (ctx.advMailOpen && host) host.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  }
+  function renderGuestMail() {
+    const host = document.getElementById('guestmail-host');
+    if (host) host.innerHTML = ctx.guestMailOpen && ctx.day ? Views.guestMailPanel(ctx.day) : '';
+  }
+  function copyFrom(id) {
+    const el = document.getElementById(id);
+    if (!el) return;
+    navigator.clipboard.writeText(el.value).then(() => U.toast('Copied'), () => { el.select(); document.execCommand('copy'); U.toast('Copied'); });
+  }
+  function shareFrom(id, title) {
+    const el = document.getElementById(id);
+    if (el && navigator.share) navigator.share(Object.assign({ text: el.value }, title ? { title } : {})).catch(() => {});
+  }
+
+  async function mountWeather(d) {
+    const box = document.getElementById('weather-box');
+    if (!box) return;
+    let w;
+    try { w = await ShowDay.weather(d); } catch (e) { w = { status: 'error' }; }
+    if (ctx.day !== d) return;
+    const el = document.getElementById('weather-box');
+    if (el) el.innerHTML = ShowDay.weatherHTML(d, w);
+  }
+
+  async function scanReceipt(file) {
+    const d = ctx.day;
+    const status = document.getElementById('receipt-status');
+    if (status) { status.className = 'small'; status.textContent = 'Reading receipt…'; }
+    try {
+      const r = await ShowDay.readReceipt(file, d, Views.CATEGORIES);
+      if (ctx.day !== d) return;
+      const f = app.querySelector('[data-form="add-exp"]');
+      if (!f) return;
+      const set = (name, v) => { if (v) f.elements[name].value = v; };
+      set('amount', r.amount); set('category', r.category); set('description', r.description); set('time', r.time);
+      const st = document.getElementById('receipt-status');
+      const bits = [];
+      if (!r.amount) bits.push("couldn't find the total");
+      if (r.date && r.date !== d.date) bits.push(`receipt is dated ${U.fmtDate(r.date)}`);
+      if (st) {
+        st.className = bits.length ? 'small warn' : 'small cloud-yes';
+        st.textContent = (r.merchant ? `Filled in from ${r.merchant}. ` : 'Filled in. ') + (bits.length ? `Check it: ${bits.join(', ')}. ` : '') + 'Check it, then tap Add.';
+      }
+      (f.elements.amount.value ? f.elements.paidBy : f.elements.amount).focus();
+    } catch (e) {
+      const st = document.getElementById('receipt-status');
+      if (st) { st.className = 'small warn'; st.textContent = Flyer.friendly(e).replace(/flyer/gi, 'receipt'); }
+    }
   }
 
   /* ---------- Advance email scan (day page) ---------- */
@@ -642,6 +712,9 @@
     const bind = active && active.dataset ? active.dataset.bind : null;
     host.innerHTML = Views.sections[name](ctx.day);
     if (name === 'travel') mountDayMap(ctx.day);
+    if (name === 'checklist' && ctx.advMailOpen) renderAdvMail();
+    if (name === 'expenses') { const el = document.getElementById('settle-summary'); if (el) el.innerHTML = ShowDay.settlementSummary(ctx.day); }
+    if (name === 'guests' && ctx.guestMailOpen) renderGuestMail();
     if (bind) { const el = host.querySelector(`[data-bind="${bind}"]`); if (el) el.focus(); }
   }
 
@@ -654,6 +727,18 @@
     if (path.startsWith('expenses')) {
       const t = document.getElementById('exp-total');
       if (t) t.textContent = U.money(d.expenses.reduce((a, x) => a + (Number(x.amount) || 0), 0));
+    }
+    if (path.startsWith('settlement') || path.startsWith('expenses')) {
+      const el = document.getElementById('settle-summary');
+      if (el) el.innerHTML = ShowDay.settlementSummary(d);
+    }
+    if (path.startsWith('guests') || path === 'guestCap') {
+      const el = document.getElementById('guest-count');
+      if (el) {
+        const total = ShowDay.guestCount(d), cap = Number(d.guestCap) || 0;
+        el.className = 'guest-count' + (cap && total > cap ? ' over' : '');
+        el.innerHTML = `<strong>${total}</strong>${cap ? ` / ${cap}` : ''} on the list${cap && total > cap ? ' — over the limit' : ''}`;
+      }
     }
     if (path === 'city') document.getElementById('day-title').textContent = d.city || 'City TBA';
     if (path === 'venue.name') document.getElementById('day-venue').textContent = d.venue.name;
@@ -712,6 +797,13 @@
       } else r[t.dataset.adv] = t.value;
       return;
     }
+    if (t.dataset.act === 'receipt') {
+      const file = t.files && t.files[0];
+      t.value = '';
+      if (file) scanReceipt(file);
+      return;
+    }
+    if (t.dataset.act === 'adv-to') { ctx.advTo = +t.value; renderAdvMail(); return; }
     if (t.dataset.act === 'flyer') {
       const file = t.files && t.files[0];
       t.value = '';
@@ -760,6 +852,8 @@
       Store.save(true);
       geocodeCities([d]);
     }
+    if (/^checklist\.\d+\.done$/.test(p)) setTimeout(() => { rerenderSection('checklist'); refreshChecklistBadge(); });
+    if (p === 'settlement.deal') setTimeout(() => rerenderSection('settlement'));
     if (/^sets\.\d+\.us$/.test(p)) setTimeout(() => rerenderSection('sets'));
     if (/^contacts\.\d+\.(phone|email)$/.test(p)) setTimeout(() => rerenderSection('contacts'));
   });
@@ -883,6 +977,40 @@
         break;
       case 'do-print': window.print(); break;
       case 'flyer-cancel': ctx.flyer = null; renderFlyer(); break;
+      case 'cl-default':
+        d.checklist = ShowDay.defaultChecklist();
+        Store.save(true); rerenderSection('checklist'); refreshChecklistBadge();
+        break;
+      case 'cl-add': {
+        d.checklist.push({ id: U.uid(), label: '', done: false });
+        Store.save(true); rerenderSection('checklist'); refreshChecklistBadge();
+        const items = app.querySelectorAll('[data-section="checklist"] .cl-label');
+        if (items.length) items[items.length - 1].focus();
+        break;
+      }
+      case 'cl-del':
+        d.checklist.splice(+b.dataset.i, 1);
+        Store.save(true); rerenderSection('checklist'); refreshChecklistBadge();
+        break;
+      case 'adv-email': ctx.advTo = 0; ctx.advMailOpen = true; renderAdvMail(); break;
+      case 'adv-mail-close': ctx.advMailOpen = false; renderAdvMail(); break;
+      case 'adv-mail-open': {
+        const subj = (document.getElementById('advmail-subject') || {}).value || '';
+        const body = (document.getElementById('advmail-body') || {}).value || '';
+        location.href = `mailto:${encodeURIComponent(b.dataset.to)}?subject=${encodeURIComponent(subj)}&body=${encodeURIComponent(body)}`;
+        break;
+      }
+      case 'adv-mail-copy': copyFrom('advmail-body'); break;
+      case 'adv-mail-share': shareFrom('advmail-body', (document.getElementById('advmail-subject') || {}).value); break;
+      case 'guest-send': ctx.guestMailOpen = true; renderGuestMail(); break;
+      case 'guest-mail-close': ctx.guestMailOpen = false; renderGuestMail(); break;
+      case 'guest-mail-open': {
+        const body = (document.getElementById('guestmail-body') || {}).value || '';
+        location.href = `mailto:${encodeURIComponent(b.dataset.to)}?subject=${encodeURIComponent(b.dataset.subject)}&body=${encodeURIComponent(body)}`;
+        break;
+      }
+      case 'guest-mail-copy': copyFrom('guestmail-body'); break;
+      case 'guest-mail-share': shareFrom('guestmail-body'); break;
       case 'adv-cancel': ctx.advance = null; renderAdvance(); break;
       case 'adv-apply': applyAdvance(); break;
       case 'flyer-add': addFlyerDates(); break;

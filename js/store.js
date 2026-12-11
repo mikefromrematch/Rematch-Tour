@@ -30,7 +30,19 @@
       hotel: { name: '', address: '', phone: '', confirmation: '', checkIn: '', lat: null, lng: null },
       expenses: [],                  // [{id, time, category, description, amount, paidBy}]
       notes: '',
+      checklist: [],                 // advance checklist [{id, key?, label, done}]
+      guests: [],                    // guest list [{id, name, plus, note}]
+      guestCap: '',
+      settlement: blankSettlement(),
       route: null,                   // cached {key, fromLabel, distance, duration}
+    };
+  }
+
+  function blankSettlement() {
+    return {
+      deal: 'guarantee',             // guarantee | door | versus
+      guarantee: '', pct: '', price: '', paid: '', comps: '', costs: '', bonus: '', received: '',
+      merchGross: '', merchCutPct: '', merchFees: '', notes: '',
     };
   }
 
@@ -40,7 +52,9 @@
     out.venue = Object.assign(blankDay().venue, d.venue || {});
     out.hotel = Object.assign(blankDay().hotel, d.hotel || {});
     out.times = Object.assign(blankDay().times, d.times || {});
-    ['schedule', 'sets', 'contacts', 'expenses'].forEach((k) => { if (!Array.isArray(out[k])) out[k] = []; });
+    ['schedule', 'sets', 'contacts', 'expenses', 'checklist', 'guests'].forEach((k) => { if (!Array.isArray(out[k])) out[k] = []; });
+    out.settlement = Object.assign(blankSettlement(), d.settlement || {});
+    if (out.guestCap == null) out.guestCap = '';
     return out;
   }
 
