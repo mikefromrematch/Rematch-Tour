@@ -236,7 +236,7 @@
         ${navigator.share ? '<button class="btn btn-sm" data-act="adv-mail-share">Share…</button>' : ''}
         <button class="btn btn-sm btn-ghost" data-act="adv-mail-close">Close</button>
       </div>
-      <p class="small muted">Questions come from the unticked checklist items and any missing times. Edit anything before sending.</p>
+      <p class="small muted">Questions come from the unticked checklist items and any missing times. ${window.Docs && Docs.venueLinks().length ? 'Links to your docs come from venue links turned on in <a href="#/docs">Docs</a>.' : 'Turn on venue links in <a href="#/docs">Docs</a> to include your rider, stage plot and input list.'} Edit anything before sending.</p>
     </div>`;
   }
 

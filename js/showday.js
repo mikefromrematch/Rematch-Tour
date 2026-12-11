@@ -64,9 +64,11 @@
     const others = day.sets.filter((x) => !x.us && x.band);
     if (others.length) lines.push(`• Bill: ${[...day.sets].sort((a, b) => U.timeKey(a.start) - U.timeKey(b.start)).map((x) => `${x.band}${x.start ? ' ' + U.fmtTime(x.start) : ''}`).join(', ')}`);
     add('Curfew', U.fmtTime(t.curfew), 'Is there a curfew?');
+    const docs = window.Docs ? Docs.venueLinks() : [];
+    const techLinked = docs.some((x) => x.kind === 'stageplot' || x.kind === 'inputlist');
     day.checklist.filter((c) => !c.done).forEach((c) => {
       const def = DEFAULT_CHECKLIST.find((d) => d[0] === c.key);
-      if (def) { if (def[2]) missing.push(def[2]); }
+      if (def) { if (def[2] && !(def[0] === 'tech' && techLinked)) missing.push(def[2]); } // the links answer it
       else if (c.label) missing.push(c.label.replace(/\??$/, '?'));
     });
     if (!v.address) missing.unshift("What's the load-in address?");
@@ -81,6 +83,9 @@
       missing.length ? '' : null,
       missing.length ? 'A few questions:' : null,
       ...missing.map((q) => `• ${q}`),
+      docs.length ? '' : null,
+      docs.length ? `Our ${docs.map((x) => x.title.toLowerCase()).join(', ').replace(/, ([^,]*)$/, ' and $1')}:` : null,
+      ...docs.map((x) => `• ${x.title}: ${x.url}`),
       '',
       'Thanks — looking forward to it!',
       band,

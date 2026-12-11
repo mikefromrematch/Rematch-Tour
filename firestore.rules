@@ -5,6 +5,9 @@ rules_version = '2';
 // tours/{tourId}            one tour: name, owner, members, invites, live link
 // tours/{tourId}/days/{id}  one day of that tour (JSON in `data`)
 // liveTours/{shareId}       read-only live share links
+// bandDocs/{docId}          a band document (rider, stage plot, input list, W-9, other)
+// bandDocs/{docId}/chunks/* the file, in pieces (Bytes)
+// publicDocs/{publicId}     venue link lookup: publicId -> docId
 //
 // - Only members of a tour can read or edit it and its days.
 // - Only the owner can invite, remove people, or delete the tour.
@@ -122,6 +125,89 @@ service cloud.firestore {
         && validTour();
 
       allow delete: if canManage(resource.data);
+    }
+
+    // Band docs. Readers are listed in memberUids (the uploader + everyone on their tours; the
+    // uploader's device keeps it current). Readers can replace the file and turn the venue link
+    // on or off; only the uploader (or admin) changes who can read, and only the uploader deletes.
+    // The W-9 must be stored encrypted (client-side; the password never reaches Firestore).
+    match /bandDocs/{docId} {
+      function uid() { return request.auth.uid; }
+      function isReader() { return signedIn() && uid() in resource.data.memberUids; }
+      function isOwner() { return signedIn() && resource.data.ownerUid == uid(); }
+      function changed() { return request.resource.data.diff(resource.data).affectedKeys(); }
+      function validFile(f) {
+        return f == null || (f is map
+          && f.keys().hasOnly(['name', 'mime', 'size', 'chunks', 'ver', 'enc'])
+          && f.name is string && f.name.size() < 300
+          && f.mime is string && f.mime.size() < 100
+          && f.size is int && f.size <= 10485760
+          && f.chunks is int && f.chunks > 0 && f.chunks <= 16
+          && f.ver is string && f.ver.size() >= 8 && f.ver.size() < 40
+          && (!('enc' in f) || f.enc is map));
+      }
+      function validDoc(d) {
+        return d.keys().hasOnly(['kind', 'title', 'ownerUid', 'memberUids', 'file', 'publicId', 'createdAt', 'updatedAt', 'updatedBy'])
+          && d.kind in ['rider', 'stageplot', 'inputlist', 'w9', 'other']
+          && d.title is string && d.title.size() > 0 && d.title.size() < 200
+          && d.memberUids is list && d.memberUids.size() <= 300 && d.ownerUid in d.memberUids
+          && validFile(d.get('file', null))
+          && (d.get('publicId', null) == null || (d.publicId is string && d.publicId.size() >= 16 && d.publicId.size() < 64))
+          && (d.kind != 'w9' || d.get('file', null) == null || 'enc' in d.file);
+      }
+      function byMe() {
+        return !('updatedBy' in request.resource.data) || request.resource.data.updatedBy.uid == uid();
+      }
+
+      allow get: if isReader() || isAdmin() || resource.data.get('publicId', null) != null;
+      allow list: if isAdmin() || (signedIn() && uid() in resource.data.memberUids);
+
+      allow create: if signedIn()
+        && validDoc(request.resource.data)
+        && request.resource.data.ownerUid == uid()
+        && byMe();
+
+      allow update: if validDoc(request.resource.data)
+        && request.resource.data.ownerUid == resource.data.ownerUid
+        && request.resource.data.kind == resource.data.kind
+        && (!('updatedBy' in changed()) || request.resource.data.updatedBy.uid == uid())
+        && (isOwner() || isAdmin()
+          || (isReader() && changed().hasOnly(['title', 'file', 'publicId', 'updatedAt', 'updatedBy'])));
+
+      allow delete: if isOwner();
+
+      match /chunks/{chunkId} {
+        function parent() { return get(/databases/$(database)/documents/bandDocs/$(docId)).data; }
+        function canEdit() { return signedIn() && (request.auth.uid in parent().memberUids || isAdmin()); }
+
+        allow get: if canEdit() || parent().get('publicId', null) != null;
+        allow list: if canEdit();
+        allow create, update: if canEdit()
+          && request.resource.data.keys().hasOnly(['data'])
+          && request.resource.data.data is bytes
+          && request.resource.data.data.size() <= 1000000;
+        allow delete: if canEdit();
+      }
+    }
+
+    // Venue links: anyone with the link can look up its doc; nobody can list them.
+    // A link can only point at a doc that (after the same write) has this publicId.
+    match /publicDocs/{publicId} {
+      function target(id) { return /databases/$(database)/documents/bandDocs/$(id); }
+
+      allow get: if true;
+      allow list: if false;
+      allow create: if signedIn()
+        && publicId.size() >= 16
+        && request.resource.data.keys().hasOnly(['docId', 'by', 'createdAt'])
+        && request.resource.data.by == request.auth.uid
+        && request.resource.data.docId is string
+        && getAfter(target(request.resource.data.docId)).data.get('publicId', null) == publicId;
+      // Removable once its doc no longer points at it (link turned off, or doc deleted).
+      allow delete: if signedIn()
+        && (!existsAfter(target(resource.data.docId))
+          || getAfter(target(resource.data.docId)).data.get('publicId', null) != publicId);
+      allow update: if false;
     }
 
     match /{document=**} {

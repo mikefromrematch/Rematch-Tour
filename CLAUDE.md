@@ -17,6 +17,7 @@ A static web app with **no build step and no npm for the web app**. Plain classi
 | `js/firebase-config.js` | Firebase web config (public by design; see Security) and `ADMIN_EMAILS` |
 | `js/live.js` | `Live`: Firebase init (SDK 12.6.0 loaded with dynamic `import()` from gstatic, persistent Firestore cache), anonymous auth for links, live share links (`liveTours/{id}`) |
 | `js/cloud.js` | `Cloud`: accounts (Google + email/password; email only in Electron), two-way sync of tours (`tours/{id}` + `tours/{id}/days/{dayId}` with day JSON in `data`), invites, admin "All tours" |
+| `js/docs.js` | `Docs`: Band Docs page (`#/docs`) and public venue-link page (`#/doc/<publicId>`). Files chunked into `bandDocs/{id}/chunks/{ver}_{i}` (Bytes, ≤900 KB each, 10 MB max); W-9 encrypted client-side (PBKDF2-SHA256 600k → AES-GCM-256). `memberUids` = uploader + everyone on their tours, kept current by the uploader's device. `Docs.venueLinks()` feeds the advance email |
 | `js/flyer.js` | `Flyer`: Gemini via Firebase AI Logic. `Flyer.ask(prompt, schemaFn, parts)` and `Flyer.prepare(file)` are the shared AI helpers. Models in `MODELS` (strong first, then a fast fallback with a timeout) |
 | `js/advance.js` | Scan an advance email (screenshots or PDF), then a review panel, then apply to the day |
 | `js/showday.js` | `ShowDay`: advance checklist + advance email, settlement math, tour P&L, weather (Open-Meteo, no key), receipt scanning, guest list message |
@@ -32,7 +33,7 @@ A static web app with **no build step and no npm for the web app**. Plain classi
 
 - Auth: Email/Password, Google, and Anonymous (anonymous is used for live links when signed out).
 - Authorized domains include `tm.rematchtheband.com` and `mikefromrematch.github.io`.
-- Firestore: `tours`, `tours/*/days`, `liveTours`. Rules: members only; the owner manages members; invites need a verified email; admin (verified `mike@rematchtheband.com`) can read and edit everything but can't delete others' tours or change the owner.
+- Firestore: `tours`, `tours/*/days`, `liveTours`, `bandDocs`, `bandDocs/*/chunks`, `publicDocs` (venue-link lookup, get only). Rules: members only; the owner manages members; invites need a verified email; admin (verified `mike@rematchtheband.com`) can read and edit everything but can't delete others' tours or change the owner.
 - AI Logic: Gemini Developer API (free). **App Check is unenforced for AI Logic but Firebase will auto-enforce it on 2027-01-21.** After that, AI features (flyer, advance email, receipts) need reCAPTCHA set up for App Check (web only; Electron can't do reCAPTCHA).
 - **Cloud Storage is not available on Spark**, so files must live in Firestore (chunked) or the plan has to change.
 
@@ -46,6 +47,7 @@ A static web app with **no build step and no npm for the web app**. Plain classi
 - There's no test suite. Serve the folder (`python3 -m http.server`) and drive it with Playwright. Block service workers in tests (`service_workers='block'`), or the SW fetches Firebase itself and bypasses route mocks.
 - Fake Firebase modules: serve stand-ins for `https://www.gstatic.com/firebasejs/12.6.0/firebase-*.js` (app/auth/firestore/ai) via route interception. Mock `api.open-meteo.com`, `photon.komoot.io` and `nominatim` too.
 - Real-Firebase tests: use origins `https://rematch-tour-d8c2a.web.app` / `.firebaseapp.com` (empty Hosting 404 pages) so the user's real localStorage on tm.rematchtheband.com is never touched. Load the app JS from `https://cdn.jsdelivr.net/gh/mikefromrematch/Rematch-Tour@<commit>/js/…`. Create throwaway test accounts only with Mike's OK, and delete them after.
+- Rules + multi-user tests without touching production: run the Firebase emulators (Auth 9099, Firestore 8080) with `firestore.rules`, and route-intercept `firebase-firestore.js` / `firebase-auth.js` with a shim module that re-exports the real SDK (`…?real`) and calls `connectFirestoreEmulator` / `connectAuthEmulator`. Needs Java 21+ and Node for `firebase-tools`.
 - Check the phone layout at about 390px wide, and the print layout (`emulate_media('print')` → PDF).
 
 ## Conventions
@@ -57,4 +59,4 @@ A static web app with **no build step and no npm for the web app**. Plain classi
 
 ## Planned next
 
-See `docs/plans/band-docs.md` (Docs page: rider, stage plot, input list, password-protected W-9).
+Band Docs (`docs/plans/band-docs.md`) is built. Remaining open items are listed at the end of that plan.

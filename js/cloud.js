@@ -269,6 +269,7 @@
         uploadLocalTours();
       }
       refreshStatus();
+      emit('tours-synced'); // band docs keep their reader list in step with tour members
     }
     Store.saveQuiet();
     if (changed) emit('change', { tours: true });
@@ -568,6 +569,7 @@
     boot, signInGoogle, signUpEmail, signInEmail, resetPassword, resendVerification, refreshVerified, signOut,
     uploadTour, invite, cancelInvite, removeMember, leaveTour, deleteTourCloud, friendly,
     syncNow: () => schedulePush(0),
+    toursReady: () => sync.toursLoaded,
   });
   window.Cloud = Cloud;
 

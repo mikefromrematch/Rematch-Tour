@@ -83,7 +83,9 @@
       id = parts[1];
     }
     const inViewer = !!Live.viewing;
-    if (inViewer && (view === 'expenses' || view === 'tours' || view === 'account' || view === 'admin')) view = 'overview';
+    if (inViewer && (view === 'expenses' || view === 'tours' || view === 'account' || view === 'admin' || view === 'docs' || view === 'doc')) view = 'overview';
+    document.body.classList.toggle('public-doc', view === 'doc');
+    if (view !== 'docs' && view !== 'doc') Docs.closeModal();
     if (view !== 'admin' && ctx.adminUnsub) { ctx.adminUnsub(); ctx.adminUnsub = null; ctx.adminList = null; }
     const keep = ctx.keepScroll || (view === 'day' && ctx.view === 'day' && ctx.day && ctx.day.id === id);
     ctx.keepScroll = false;
@@ -122,6 +124,11 @@
       if (!inViewer) { mountWeather(d); if (ctx.advMailOpen) renderAdvMail(); if (ctx.guestMailOpen) renderGuestMail(); }
     } else if (view === 'expenses') {
       app.innerHTML = Views.expenses();
+    } else if (view === 'docs') {
+      if (window.Cloud && Cloud.state !== 'off') Cloud.boot();
+      app.innerHTML = Docs.page();
+    } else if (view === 'doc' && id) {
+      app.innerHTML = Docs.publicPage(id);
     } else if (view === 'tours') {
       app.innerHTML = Views.tours();
     } else if (view === 'admin') {
@@ -220,7 +227,7 @@
     const d = ev.detail;
     if (d.type === 'auth') {
       setAccountNav();
-      if (['account', 'tours', 'admin'].includes(ctx.view)) cloudRerender();
+      if (['account', 'tours', 'admin', 'docs'].includes(ctx.view)) cloudRerender();
     } else if (d.type === 'change') {
       if (ctx.view === 'day' && ctx.day && d.dayIds && d.tourId && !d.dayIds.includes(ctx.day.id) && !d.tours) {
         // Another day changed; only the prev/next labels could differ. Skip the re-render.
@@ -232,6 +239,8 @@
       if (el) el.innerHTML = Views.syncLine();
     }
   });
+
+  window.addEventListener('docs', () => { if (ctx.view === 'docs') cloudRerender(); });
 
   /* ---------- Flyer import ---------- */
   function renderFlyer() {
