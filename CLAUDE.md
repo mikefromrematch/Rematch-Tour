@@ -1,0 +1,60 @@
+# Rematch Tour: notes for Claude
+
+A tour manager for the band **Rematch**: tour dates, a page per day (schedule, set times, contacts, lodging, directions, expenses, guest list, advance checklist, settlement, weather), printable day sheets, live share links, accounts with band invites, and a Mac/Windows desktop app. It's for the band's own use.
+
+- Live site: https://tm.rematchtheband.com (GitHub Pages from `main`, custom domain; github.io redirects there)
+- Owner: Mike, GitHub `mikefromrematch`. Admin account in the app: `mike@rematchtheband.com`.
+
+## Stack and layout
+
+A static web app with **no build step and no npm for the web app**. Plain classic `<script>` files share globals (not ES modules), so it also runs from `file://` inside Electron. The script order in `index.html` matters.
+
+| File | What it is |
+|---|---|
+| `js/util.js` | `U`: dates as `YYYY-MM-DD` strings (local, never `Date` math across time zones), times as `HH:MM`, money, escaping (`U.esc`), hashing helpers |
+| `js/store.js` | `Store`: all data in `localStorage['rematch-tour-v1']`. `blankDay()`/`normalizeDay()` define the day shape: **add new fields there**. `Store.save()` debounces; `onPersist` listeners drive cloud and live-link sync. A shared/viewer overlay (`setShared`) is read-only |
+| `js/share.js` | What a shared tour includes (`Share.payload`). Strips settlement and checklist; guests are opt-in |
+| `js/firebase-config.js` | Firebase web config (public by design; see Security) and `ADMIN_EMAILS` |
+| `js/live.js` | `Live`: Firebase init (SDK 12.6.0 loaded with dynamic `import()` from gstatic, persistent Firestore cache), anonymous auth for links, live share links (`liveTours/{id}`) |
+| `js/cloud.js` | `Cloud`: accounts (Google + email/password; email only in Electron), two-way sync of tours (`tours/{id}` + `tours/{id}/days/{dayId}` with day JSON in `data`), invites, admin "All tours" |
+| `js/flyer.js` | `Flyer`: Gemini via Firebase AI Logic. `Flyer.ask(prompt, schemaFn, parts)` and `Flyer.prepare(file)` are the shared AI helpers. Models in `MODELS` (strong first, then a fast fallback with a timeout) |
+| `js/advance.js` | Scan an advance email (screenshots or PDF), then a review panel, then apply to the day |
+| `js/showday.js` | `ShowDay`: advance checklist + advance email, settlement math, tour P&L, weather (Open-Meteo, no key), receipt scanning, guest list message |
+| `js/maps.js` | Leaflet + OSM tiles, Nominatim geocoding, Photon autocomplete, OSRM routes, Google/Apple/Waze links |
+| `js/daysheet.js` | Running order + printable day sheet HTML |
+| `js/views.js`, `js/liveviews.js` | HTML string renderers (escape everything with `e()`) |
+| `js/app.js` | Hash router + event delegation. Day inputs use `data-bind="path"` and write straight into the day object. `rerenderSection(name)` re-renders one card and keeps focus |
+| `sw.js` | Offline cache. **Bump `CACHE` (`rematch-tour-vN`) and add new JS files to `SHELL`** when shipping |
+| `desktop/` | Electron wrapper. `scripts/copy-web.js` copies the web app in. Bump `version` in `desktop/package.json` for a new build |
+| `firestore.rules` | Security rules. **Publishing is manual** in the Firebase console (Firestore → Rules); keep this file and the console in sync |
+
+## Firebase (project `rematch-tour-d8c2a`, free Spark plan, no billing)
+
+- Auth: Email/Password, Google, and Anonymous (anonymous is used for live links when signed out).
+- Authorized domains include `tm.rematchtheband.com` and `mikefromrematch.github.io`.
+- Firestore: `tours`, `tours/*/days`, `liveTours`. Rules: members only; the owner manages members; invites need a verified email; admin (verified `mike@rematchtheband.com`) can read and edit everything but can't delete others' tours or change the owner.
+- AI Logic: Gemini Developer API (free). **App Check is unenforced for AI Logic but Firebase will auto-enforce it on 2027-01-21.** After that, AI features (flyer, advance email, receipts) need reCAPTCHA set up for App Check (web only; Electron can't do reCAPTCHA).
+- **Cloud Storage is not available on Spark**, so files must live in Firestore (chunked) or the plan has to change.
+
+## Security
+
+- The Firebase `apiKey` is public by design (GitHub secret scanning flags it). Protection comes from the rules. Open TODO: restrict the key in Google Cloud to the APIs the app uses (don't add referrer restrictions, because that breaks Electron).
+- Never commit secrets. The repo is **public**.
+
+## Testing (how it's been done)
+
+- There's no test suite. Serve the folder (`python3 -m http.server`) and drive it with Playwright. Block service workers in tests (`service_workers='block'`), or the SW fetches Firebase itself and bypasses route mocks.
+- Fake Firebase modules: serve stand-ins for `https://www.gstatic.com/firebasejs/12.6.0/firebase-*.js` (app/auth/firestore/ai) via route interception. Mock `api.open-meteo.com`, `photon.komoot.io` and `nominatim` too.
+- Real-Firebase tests: use origins `https://rematch-tour-d8c2a.web.app` / `.firebaseapp.com` (empty Hosting 404 pages) so the user's real localStorage on tm.rematchtheband.com is never touched. Load the app JS from `https://cdn.jsdelivr.net/gh/mikefromrematch/Rematch-Tour@<commit>/js/…`. Create throwaway test accounts only with Mike's OK, and delete them after.
+- Check the phone layout at about 390px wide, and the print layout (`emulate_media('print')` → PDF).
+
+## Conventions
+
+- Mobile-first; dark UI; accent blue `--accent`; headings in Oswald.
+- AI or imported data always goes through a **review step** before it's saved.
+- Changes from the cloud apply in place (same day object) so open inputs stay bound; don't re-render while the user is typing (`cloudRerender`).
+- Commits end with the Co-Authored-By line. Deploys: pushing to `main` deploys Pages (re-run the job if `deploy-pages` flakes); desktop builds run via the "Build desktop apps" workflow (`workflow_dispatch`) and the installers show up as run artifacts.
+
+## Planned next
+
+See `docs/plans/band-docs.md` (Docs page: rider, stage plot, input list, password-protected W-9).
