@@ -44,6 +44,24 @@
   .ds-grid { grid-template-columns: 1fr; }
 }
 
+/* Printed setlist */
+.sl-sheet {
+  width: 100%; max-width: 8.5in; background: #fff; color: #111;
+  padding: 0.5in 0.6in; border-radius: 4px; box-shadow: 0 10px 40px rgba(0,0,0,.6);
+  font-family: var(--head);
+}
+.sl-p-head { font: 600 10pt var(--body); color: #444; text-transform: uppercase; letter-spacing: .08em; border-bottom: 3px solid #111; padding-bottom: 6px; margin-bottom: 10px; }
+.sl-p-list { list-style: none; margin: 0; padding: 0; }
+.sl-p-song { display: flex; gap: .35em; align-items: baseline; line-height: 1.08; text-transform: uppercase; font-weight: 700; break-inside: avoid; }
+.sl-p-n { flex: none; min-width: 1.3em; text-align: right; font-weight: 500; color: #888; font-size: .55em; }
+.sl-p-t { min-width: 0; overflow-wrap: anywhere; }
+.sl-p-encore { display: flex; align-items: center; gap: 12px; margin: 10px 0; font: 700 12pt var(--head); letter-spacing: .3em; text-transform: uppercase; }
+.sl-p-encore::before, .sl-p-encore::after { content: ''; flex: 1; border-top: 3px solid #111; }
+.sl-p-empty { font: 14pt var(--body); color: #666; }
+@media (max-width: 640px) {
+  .sl-sheet { padding: 20px 16px; }
+}
+
 @media print {
   @page { size: letter; margin: 0.45in; }
   body { background: #fff !important; color: #111; }
@@ -56,6 +74,7 @@
     -webkit-print-color-adjust: exact; print-color-adjust: exact;
   }
   .daysheet:last-child { page-break-after: auto; break-after: auto; }
+  .sl-sheet { max-width: none; width: auto; padding: 0; box-shadow: none; border-radius: 0; }
   .ds-head { flex-direction: row; }
   .ds-grid { grid-template-columns: 1.15fr 1fr; }
 }

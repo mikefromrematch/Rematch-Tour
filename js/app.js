@@ -83,7 +83,7 @@
       id = parts[1];
     }
     const inViewer = !!Live.viewing;
-    if (inViewer && (view === 'expenses' || view === 'tours' || view === 'account' || view === 'admin' || view === 'docs' || view === 'doc' || view === 'songs')) view = 'overview';
+    if (inViewer && (view === 'expenses' || view === 'tours' || view === 'account' || view === 'admin' || view === 'docs' || view === 'doc' || view === 'songs' || view === 'setlist')) view = 'overview';
     document.body.classList.toggle('public-doc', view === 'doc');
     if (view !== 'docs' && view !== 'doc') Docs.closeModal();
     if (view !== 'admin' && ctx.adminUnsub) { ctx.adminUnsub(); ctx.adminUnsub = null; ctx.adminList = null; }
@@ -96,7 +96,7 @@
     ctx.view = view;
     ctx.day = null;
     setNavLinks();
-    document.body.classList.toggle('print-mode', view === 'print' || view === 'print-all');
+    document.body.classList.toggle('print-mode', view === 'print' || view === 'print-all' || view === 'setlist');
     U.$$('[data-nav]').forEach((a) => a.classList.toggle('active', a.dataset.nav === (view === 'day' ? 'overview' : view)));
 
     if (inViewer && !Store.isShared()) {
@@ -140,6 +140,11 @@
     } else if (view === 'account') {
       if (window.Cloud && Cloud.state !== 'off') Cloud.boot();
       app.innerHTML = Views.account(id);
+    } else if (view === 'setlist') {
+      const d = Store.day(id);
+      if (!d) { location.replace(Views.link('/')); return; }
+      ctx.day = d;
+      app.innerHTML = Views.setlistPrint(d);
     } else if (view === 'print' || view === 'print-all') {
       let days;
       if (view === 'print') { const d = Store.day(id); days = d ? [d] : []; }

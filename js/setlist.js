@@ -47,11 +47,10 @@
   const titles = (list) => new Set(list.filter((x) => !x.encore).map((x) => x.title.toLowerCase()));
   const copy = (from) => (from || []).map((x) => (x.encore ? { id: U.uid(), encore: true } : { id: U.uid(), title: x.title }));
 
-  // Printed song size in pt: big for a short set, stepping down so a long set still fits one page.
+  // Printed song size in pt: big for a short set, shrinking with the song count so the whole
+  // set fits one Letter page (about 580pt of lines once the header and encore rule are in).
   function printSize(n) {
-    if (n <= 8) return 60;
-    if (n >= 25) return 28;
-    return Math.round(60 - ((n - 8) * (60 - 28)) / (25 - 8));
+    return Math.max(16, Math.min(60, Math.floor(580 / Math.max(1, n))));
   }
 
   window.Setlist = { MAX, clean, add, addEncore, hasEncore, move, remove, restore, count, titles, copy, printSize };

@@ -866,6 +866,28 @@
   }
 
   /* ---------- Print ---------- */
+  // Printed setlist: one page, big black-on-white type that steps down for longer sets.
+  function setlistPrint(d) {
+    const size = Setlist.printSize(Setlist.count(d.setlist));
+    const where = [d.venue && d.venue.name, d.city].filter(Boolean).join(', ');
+    let n = 0;
+    const rows = d.setlist.map((x) => {
+      if (x.encore) return '<li class="sl-p-encore"><span>Encore</span></li>';
+      n++;
+      return `<li class="sl-p-song" style="font-size:${size}pt"><span class="sl-p-n">${n}</span><span class="sl-p-t">${e(x.title)}</span></li>`;
+    }).join('');
+    return `
+    <div class="print-toolbar no-print">
+      <a class="btn btn-ghost" href="${link('/day/' + d.id)}">‹ Back</a>
+      <span class="small muted">${Setlist.count(d.setlist)} songs</span>
+      <button class="btn btn-primary" data-act="do-print">Print setlist</button>
+    </div>
+    <div class="sheets"><div class="sl-sheet">
+      <div class="sl-p-head">${e(Store.settings().bandName || '')} · ${e(U.fmtDate(d.date, { weekday: 'short', month: 'short', day: 'numeric' }))}${where ? ' · ' + e(where) : ''}</div>
+      ${rows ? `<ol class="sl-p-list">${rows}</ol>` : '<p class="sl-p-empty">No songs in this setlist yet.</p>'}
+    </div></div>`;
+  }
+
   function print(daysToPrint, withExpenses) {
     return `
     <div class="print-toolbar no-print">
@@ -880,7 +902,7 @@
     admin, account, membersCard, inviteNote, syncLine,
     flyerPanel, flyerMeta, advancePanel,
     link, dayRow, field, timeField, card, travelSection, timelineHTML,
-    overview, day, expenses, tours, print,
+    overview, day, expenses, tours, print, setlistPrint,
     setlistCount,
     sections: { schedule: scheduleSection, sets: setsSection, setlist: setlistSection, contacts: contactsSection, expenses: expensesSection, travel: travelSection, checklist: checklistSection, guests: guestsSection, settlement: settlementSection },
     advanceMailPanel, guestMailPanel, CATEGORIES,
