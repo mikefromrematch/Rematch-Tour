@@ -455,8 +455,12 @@ body.viewer #nav-account { display: none; }
 @media (max-width: 430px) {
   .brand-logo { height: 22px; }
   .topbar { gap: 8px; }
-  .mainnav { gap: 0; }
+  .mainnav { gap: 0; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+  .mainnav::-webkit-scrollbar { display: none; }
   .mainnav a { padding: 6px 4px; font-size: 12px; letter-spacing: .03em; white-space: nowrap; }
+}
+@media (max-width: 380px) {
+  .mainnav a { padding: 6px 3px; font-size: 11.5px; letter-spacing: 0; }
 }
 
 /* ---------- Docs ---------- */
@@ -511,3 +515,29 @@ body.public-doc .brand { pointer-events: none; }
 .song-title { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .song-row.is-editing input { flex: 1; min-width: 0; }
 .song-row .x { width: 40px; height: 40px; border-radius: 8px; border: 1px solid var(--line); background: transparent; color: var(--muted); font-size: 20px; cursor: pointer; flex: none; }
+
+/* Setlist card */
+.sl-head { display: inline-flex; align-items: center; gap: 10px; }
+.sl-list { margin-bottom: 10px; }
+.sl-row { display: flex; align-items: center; gap: 6px; padding: 4px 0; border-top: 1px solid var(--line); }
+.sl-row:first-child { border-top: 0; }
+.sl-n { width: 22px; flex: none; text-align: right; color: var(--muted); font-variant-numeric: tabular-nums; }
+.sl-title { flex: 1; min-width: 0; font-weight: 600; overflow-wrap: anywhere; }
+.sl-encore .sl-enc { flex: 1; font-family: Oswald, sans-serif; letter-spacing: .12em; text-transform: uppercase; color: var(--accent); font-size: 13px; }
+.sl-encore .sl-enc::before, .sl-encore .sl-enc::after { content: '──'; color: var(--line); margin: 0 6px; }
+.sl-btn { width: 40px; height: 40px; flex: none; border-radius: 8px; border: 1px solid var(--line); background: transparent; color: var(--text); font-size: 18px; cursor: pointer; }
+.sl-btn:disabled { opacity: .3; cursor: default; }
+.sl-btn.x { color: var(--muted); font-size: 20px; }
+.sl-btn.x:hover { color: #ff8a80; border-color: #4a1f1c; }
+.sl-add { display: flex; gap: 8px; margin-bottom: 10px; }
+.sl-add input { flex: 1; min-width: 0; }
+#sec-setlist input[data-setlist-search] { width: 100%; margin-bottom: 8px; }
+.sl-cat { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+.sl-song { min-height: 40px; padding: 6px 12px; border-radius: 20px; border: 1px solid var(--accent); background: rgba(47, 125, 225, .15); color: var(--text); font: inherit; font-size: 14px; cursor: pointer; max-width: 100%; overflow-wrap: anywhere; text-align: left; }
+.sl-song.is-in { opacity: .45; border-color: var(--line); background: transparent; }
+.sl-song[hidden] { display: none; }
+.sl-foot { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.sl-copy { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--line); }
+.sl-copy .small { width: 100%; }
+.toast button { margin-left: 10px; background: transparent; border: 0; color: var(--accent); font: inherit; font-weight: 700; text-transform: uppercase; cursor: pointer; }
+.toast.has-action { pointer-events: auto; }

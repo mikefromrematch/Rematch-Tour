@@ -347,6 +347,43 @@
     return `<section class="card" id="sec-${section}"><div class="card-h"><h2>${title}</h2>${extra}</div><div data-section="${section}">${body}</div></section>`;
   }
 
+  // Setlist: songs as text in day.setlist; catalog buttons come from Songs (when signed in).
+  function setlistCount(day) {
+    const n = Setlist.count(day.setlist);
+    return `<span class="small muted" id="sl-count">${n} song${n === 1 ? '' : 's'}</span>`;
+  }
+  function setlistSection(day) {
+    let n = 0;
+    const rows = day.setlist.map((x, i) => {
+      const moves = `
+          <button class="sl-btn" data-act="sl-up" data-i="${i}" aria-label="Move up" ${i === 0 ? 'disabled' : ''}>↑</button>
+          <button class="sl-btn" data-act="sl-down" data-i="${i}" aria-label="Move down" ${i === day.setlist.length - 1 ? 'disabled' : ''}>↓</button>
+          <button class="sl-btn x" data-act="sl-del" data-id="${e(x.id)}" aria-label="Remove">×</button>`;
+      if (x.encore) return `<div class="sl-row sl-encore"><span class="sl-n"></span><span class="sl-enc">Encore</span>${moves}</div>`;
+      n++;
+      return `<div class="sl-row"><span class="sl-n">${n}</span><span class="sl-title">${e(x.title)}</span>${moves}</div>`;
+    }).join('');
+    const songs = window.Songs && Songs.ready ? Songs.list : [];
+    const inSet = Setlist.titles(day.setlist);
+    const signedOut = window.Cloud && Cloud.state !== 'off' && Cloud.state !== 'signed-in';
+    const others = Store.days().some((d) => d.id !== day.id && d.type === 'show' && d.setlist.length);
+    return `
+      <div class="sl-list">${rows || '<p class="muted small">No songs yet. Tap a song below or type one.</p>'}</div>
+      <div class="sl-add">
+        <input data-setlist-type placeholder="+ type a song…" maxlength="${Setlist.MAX}" aria-label="Add a song" autocomplete="off" enterkeyhint="done">
+        ${Setlist.hasEncore(day.setlist) ? '' : '<button class="btn btn-sm" data-act="sl-encore">+ Encore</button>'}
+      </div>
+      ${songs.length ? `
+        ${songs.length > 12 ? '<input type="search" data-setlist-search placeholder="Search songs…" aria-label="Search songs">' : ''}
+        <div class="sl-cat">${songs.map((s) => `<button class="sl-song ${inSet.has(s.title.toLowerCase()) ? 'is-in' : ''}" data-act="sl-add" data-title="${e(s.title)}" data-key="${e(s.title.toLowerCase())}">${e(s.title)}</button>`).join('')}</div>` : ''}
+      ${signedOut ? '<p class="small muted">Sign in to keep a song list you can tap to add.</p>' : ''}
+      <div class="sl-foot">
+        ${window.Cloud && Cloud.state === 'signed-in' ? '<a class="small" href="#/songs">Edit songs →</a>' : '<span></span>'}
+        ${others ? '<button class="btn btn-sm btn-ghost" data-act="sl-copy">Copy from another show</button>' : ''}
+      </div>
+      <div id="sl-copy-host"></div>`;
+  }
+
   function day(d) {
     const days = Store.days();
     const i = days.findIndex((x) => x.id === d.id);
@@ -383,6 +420,7 @@
         ${card('Running Order', 'timeline', timelineHTML(tl))}
         ${card('Schedule', 'schedule', scheduleSection(d))}
         ${isShow ? card('Set Times', 'sets', setsSection(d)) : ''}
+        ${isShow ? card('Setlist', 'setlist', setlistSection(d), `<span class="sl-head">${setlistCount(d)}<a class="btn btn-sm" href="#/setlist/${d.id}">Print</a></span>`) : ''}
         ${isShow ? card('Advance', 'checklist', checklistSection(d), d.checklist.length ? `<span class="small muted">${ShowDay.checklistProgress(d).done}/${d.checklist.length}</span>` : '') : ''}
         ${card('Day of Show Contacts', 'contacts', contactsSection(d))}
         ${isShow ? card('Guest List', 'guests', guestsSection(d)) : ''}
@@ -843,7 +881,8 @@
     flyerPanel, flyerMeta, advancePanel,
     link, dayRow, field, timeField, card, travelSection, timelineHTML,
     overview, day, expenses, tours, print,
-    sections: { schedule: scheduleSection, sets: setsSection, contacts: contactsSection, expenses: expensesSection, travel: travelSection, checklist: checklistSection, guests: guestsSection, settlement: settlementSection },
+    setlistCount,
+    sections: { schedule: scheduleSection, sets: setsSection, setlist: setlistSection, contacts: contactsSection, expenses: expensesSection, travel: travelSection, checklist: checklistSection, guests: guestsSection, settlement: settlementSection },
     advanceMailPanel, guestMailPanel, CATEGORIES,
     timelineHTML, routeSummaryHTML,
   };

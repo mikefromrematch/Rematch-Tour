@@ -244,6 +244,7 @@
   });
 
   window.addEventListener('docs', () => { if (ctx.view === 'docs') cloudRerender(); });
+  window.addEventListener('songs', () => { if (ctx.view === 'day' && ctx.day) rerenderSection('setlist'); });
 
   /* ---------- Flyer import ---------- */
   function renderFlyer() {
@@ -706,6 +707,14 @@
   };
 
   app.addEventListener('keydown', (ev) => {
+    if (ev.key === 'Enter' && ev.target.matches && ev.target.matches('[data-setlist-type]')) {
+      ev.preventDefault();
+      const t = ev.target.value;
+      if (!Setlist.clean(t)) return;
+      ev.target.value = '';
+      slAddTitle(t);
+      return;
+    }
     if (!Suggest.box || ev.target !== Suggest.input) return;
     if (ev.key === 'ArrowDown') { ev.preventDefault(); Suggest.move(1); }
     else if (ev.key === 'ArrowUp') { ev.preventDefault(); Suggest.move(-1); }
@@ -716,13 +725,70 @@
     if (ev.target === Suggest.input) setTimeout(() => { if (document.activeElement !== Suggest.input) Suggest.close(); }, 150);
   });
 
+  /* ---------- Setlist card ---------- */
+  // What's typed in the setlist card survives a re-render (own edits, catalog or cloud updates).
+  function slKeep(host) {
+    const type = host.querySelector('[data-setlist-type]');
+    const search = host.querySelector('[data-setlist-search]');
+    const a = document.activeElement;
+    let focus = null;
+    if (a && host.contains(a)) focus = a.matches('[data-setlist-search]') ? 'search' : a.matches('[data-setlist-type]') ? 'type' : null;
+    return { type: type ? type.value : '', search: search ? search.value : '', focus };
+  }
+  function slRestore(host, k) {
+    const type = host.querySelector('[data-setlist-type]');
+    const search = host.querySelector('[data-setlist-search]');
+    if (type) type.value = k.type;
+    if (search) { search.value = k.search; slFilter(); }
+    const el = k.focus === 'search' ? search : k.focus === 'type' ? type : null;
+    if (el) el.focus();
+    const count = document.getElementById('sl-count');
+    if (count && ctx.day) count.outerHTML = Views.setlistCount(ctx.day);
+    if (ctx.slCopy === (ctx.day && ctx.day.id)) renderSlCopy();
+  }
+  function slFilter() {
+    const s = app.querySelector('[data-setlist-search]');
+    const q = s ? s.value.trim().toLowerCase() : '';
+    U.$$('.sl-song', app).forEach((b) => { b.hidden = !!q && !b.dataset.key.includes(q); });
+  }
+  function slChanged() { Store.save(true); rerenderSection('setlist'); }
+  function slAddTitle(title) {
+    const d = ctx.day;
+    if (!d) return;
+    const known = window.Songs && Songs.find(title);
+    const item = Setlist.add(d.setlist, known ? known.title : title);
+    if (!item) return;
+    if (!known && window.Songs && Songs.ready) Songs.add(item.title).catch((x) => console.warn('song add', x));
+    slChanged();
+  }
+  function renderSlCopy() {
+    const host = document.getElementById('sl-copy-host');
+    if (!host || !ctx.day) return;
+    if (ctx.slCopy !== ctx.day.id) { host.innerHTML = ''; return; }
+    const others = Store.days().filter((x) => x.id !== ctx.day.id && x.type === 'show' && x.setlist.length);
+    host.innerHTML = `<div class="sl-copy">
+      <div class="small muted">Copy the setlist from:</div>
+      ${others.map((x) => `<button class="btn btn-sm" data-act="sl-copy-go" data-day="${U.esc(x.id)}">${U.esc(U.fmtDate(x.date, { weekday: 'short', month: 'short', day: 'numeric' }))}${x.city ? ' · ' + U.esc(x.city) : ''} (${Setlist.count(x.setlist)})</button>`).join('')}
+      <button class="btn btn-sm btn-ghost" data-act="sl-copy-close">Cancel</button>
+    </div>`;
+  }
+  function slUndo(dayId, removed) {
+    const day = Store.day(dayId);
+    if (!day) return;
+    Setlist.restore(day.setlist, removed);
+    Store.save(true);
+    if (ctx.day && ctx.day.id === dayId) rerenderSection('setlist');
+  }
+
   /* ---------- Partial re-render (keeps focus) ---------- */
   function rerenderSection(name) {
     const host = app.querySelector(`[data-section="${name}"]`);
     if (!host || !ctx.day || !Views.sections[name]) return;
     const active = document.activeElement;
     const bind = active && active.dataset ? active.dataset.bind : null;
+    const keep = name === 'setlist' ? slKeep(host) : null;
     host.innerHTML = Views.sections[name](ctx.day);
+    if (keep) slRestore(host, keep);
     if (name === 'travel') mountDayMap(ctx.day);
     if (name === 'checklist' && ctx.advMailOpen) renderAdvMail();
     if (name === 'expenses') { const el = document.getElementById('settle-summary'); if (el) el.innerHTML = ShowDay.settlementSummary(ctx.day); }
@@ -767,6 +833,8 @@
 
   app.addEventListener('input', (ev) => {
     const t = ev.target;
+    if (t.matches('[data-setlist-search]')) { slFilter(); return; }
+    if (t.matches('[data-setlist-type]')) return;
     if (t.dataset.adv && ctx.advance && t.type !== 'checkbox') {
       const r = ctx.advance.rows[+t.dataset.i];
       if (r) r[t.dataset.adv] = t.value;
@@ -988,6 +1056,31 @@
         }
         break;
       case 'do-print': window.print(); break;
+      case 'sl-add': slAddTitle(b.dataset.title); break;
+      case 'sl-up': case 'sl-down':
+        if (Setlist.move(d.setlist, +b.dataset.i, act === 'sl-up' ? -1 : 1)) slChanged();
+        break;
+      case 'sl-encore': if (Setlist.addEncore(d.setlist)) slChanged(); break;
+      case 'sl-del': {
+        const gone = Setlist.remove(d.setlist, b.dataset.id);
+        if (!gone) break;
+        slChanged();
+        const dayId = d.id;
+        U.toast(gone.item.encore ? 'Encore divider taken out' : `Took out "${gone.item.title}"`, { label: 'Undo', onClick: () => slUndo(dayId, gone) });
+        break;
+      }
+      case 'sl-copy': ctx.slCopy = d.id; renderSlCopy(); break;
+      case 'sl-copy-close': ctx.slCopy = null; renderSlCopy(); break;
+      case 'sl-copy-go': {
+        const src = Store.day(b.dataset.day);
+        Store.day(d.id); // keep this day's tour current
+        if (!src) break;
+        if (d.setlist.length && !confirm(`Replace this setlist with the one from ${U.fmtDate(src.date)}${src.city ? ' (' + src.city + ')' : ''}?`)) break;
+        d.setlist = Setlist.copy(src.setlist);
+        ctx.slCopy = null;
+        slChanged();
+        break;
+      }
       case 'flyer-cancel': ctx.flyer = null; renderFlyer(); break;
       case 'cl-default':
         d.checklist = ShowDay.defaultChecklist();

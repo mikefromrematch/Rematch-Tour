@@ -88,12 +88,21 @@
       return (...args) => { clearTimeout(t); t = setTimeout(() => fn(...args), ms); };
     },
 
-    toast(msg) {
+    // action: optional { label, onClick } shown as a button (e.g. Undo); the toast stays 5s then.
+    toast(msg, action) {
       const el = document.getElementById('toast');
       el.textContent = msg;
+      el.classList.toggle('has-action', !!action);
+      if (action) {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.textContent = action.label;
+        b.addEventListener('click', () => { el.classList.remove('show'); action.onClick(); });
+        el.append(' ', b);
+      }
       el.classList.add('show');
       clearTimeout(U._toastT);
-      U._toastT = setTimeout(() => el.classList.remove('show'), 2200);
+      U._toastT = setTimeout(() => el.classList.remove('show'), action ? 5000 : 2200);
     },
 
     telHref(p) { return 'tel:' + String(p || '').replace(/[^\d+]/g, ''); },
