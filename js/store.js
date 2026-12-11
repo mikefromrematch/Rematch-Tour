@@ -32,6 +32,7 @@
       notes: '',
       checklist: [],                 // advance checklist [{id, key?, label, done}]
       guests: [],                    // guest list [{id, name, plus, note}]
+      setlist: [],                   // [{id, title}] songs as text, or {id, encore: true}
       guestCap: '',
       settlement: blankSettlement(),
       route: null,                   // cached {key, fromLabel, distance, duration}
@@ -52,7 +53,7 @@
     out.venue = Object.assign(blankDay().venue, d.venue || {});
     out.hotel = Object.assign(blankDay().hotel, d.hotel || {});
     out.times = Object.assign(blankDay().times, d.times || {});
-    ['schedule', 'sets', 'contacts', 'expenses', 'checklist', 'guests'].forEach((k) => { if (!Array.isArray(out[k])) out[k] = []; });
+    ['schedule', 'sets', 'contacts', 'expenses', 'checklist', 'guests', 'setlist'].forEach((k) => { if (!Array.isArray(out[k])) out[k] = []; });
     out.settlement = Object.assign(blankSettlement(), d.settlement || {});
     if (out.guestCap == null) out.guestCap = '';
     return out;

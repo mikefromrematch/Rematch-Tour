@@ -21,6 +21,7 @@
       ['schedule', 'sets', 'contacts', 'expenses'].forEach((k) => (x[k] || []).forEach((item) => { delete item.id; }));
       delete x.settlement;
       delete x.checklist;
+      delete x.setlist;               // can change until doors; not for venue/crew links
       if (!opts.guests) { x.guests = []; x.guestCap = ''; }
       if (!opts.contacts) x.contacts = [];
       if (!opts.expenses) x.expenses = [];
