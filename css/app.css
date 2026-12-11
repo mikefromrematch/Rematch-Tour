@@ -530,6 +530,10 @@ body.public-doc .brand { pointer-events: none; }
 .sl-btn.x { color: var(--muted); font-size: 20px; }
 .sl-btn.x:hover { color: #ff8a80; border-color: #4a1f1c; }
 .sl-add { display: flex; gap: 8px; margin-bottom: 10px; }
+.sl-add .btn { flex: none; }
+.sl-break .sl-n { color: #ffb86b; font-size: 12px; }
+.sl-break-in { flex: 1; min-width: 0; font-style: italic; color: #ffb86b; background: transparent; border: 1px dashed #5a4630; border-radius: 8px; padding: 8px 10px; }
+.sl-break-in:focus { border-style: solid; border-color: #ffb86b; outline: none; }
 .sl-add input { flex: 1; min-width: 0; }
 #sec-setlist input[data-setlist-search] { width: 100%; margin-bottom: 8px; }
 .sl-cat { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }

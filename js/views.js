@@ -360,6 +360,9 @@
           <button class="sl-btn" data-act="sl-down" data-id="${e(x.id)}" aria-label="Move down" ${i === day.setlist.length - 1 ? 'disabled' : ''}>↓</button>
           <button class="sl-btn x" data-act="sl-del" data-id="${e(x.id)}" aria-label="Remove">×</button>`;
       if (x.encore) return `<div class="sl-row sl-encore"><span class="sl-n"></span><span class="sl-enc">Encore</span>${moves}</div>`;
+      if (x.break) {
+        return `<div class="sl-row sl-break"><span class="sl-n">⏸</span><input class="sl-break-in" data-sl-break="${e(x.id)}" value="${e(x.title)}" list="dl-sl-breaks" maxlength="${Setlist.MAX}" aria-label="Break: guitar swap, tuning, pause…" autocomplete="off" enterkeyhint="done">${moves}</div>`;
+      }
       n++;
       return `<div class="sl-row"><span class="sl-n">${n}</span><span class="sl-title">${e(x.title)}</span>${moves}</div>`;
     }).join('');
@@ -371,8 +374,10 @@
       <div class="sl-list">${rows || '<p class="muted small">No songs yet. Tap a song below or type one.</p>'}</div>
       <div class="sl-add">
         <input data-setlist-type placeholder="+ type a song…" maxlength="${Setlist.MAX}" aria-label="Add a song" autocomplete="off" enterkeyhint="done">
+        <button class="btn btn-sm" data-act="sl-break" title="Guitar swap, tuning, pause">+ Break</button>
         ${Setlist.hasEncore(day.setlist) ? '' : '<button class="btn btn-sm" data-act="sl-encore">+ Encore</button>'}
       </div>
+      <datalist id="dl-sl-breaks">${Setlist.breakLabels(Store.days()).map((t) => `<option value="${e(t)}">`).join('')}</datalist>
       ${songs.length ? `
         ${songs.length > 12 ? '<input type="search" data-setlist-search placeholder="Search songs…" aria-label="Search songs">' : ''}
         <div class="sl-cat">${songs.map((s) => `<button class="sl-song ${inSet.has(s.title.toLowerCase()) ? 'is-in' : ''}" data-act="sl-add" data-title="${e(s.title)}" data-key="${e(s.title.toLowerCase())}">${e(s.title)}</button>`).join('')}</div>` : ''}

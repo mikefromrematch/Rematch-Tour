@@ -712,6 +712,12 @@
   };
 
   app.addEventListener('keydown', (ev) => {
+    if (ev.key === 'Enter' && ev.target.matches && ev.target.matches('[data-sl-break]')) {
+      ev.preventDefault();
+      slSaveLabel(ev.target);
+      ev.target.blur();
+      return;
+    }
     if (ev.key === 'Enter' && ev.target.matches && ev.target.matches('[data-setlist-type]')) {
       ev.preventDefault();
       const t = ev.target.value;
@@ -736,9 +742,12 @@
     const type = host.querySelector('[data-setlist-type]');
     const search = host.querySelector('[data-setlist-search]');
     const a = document.activeElement;
-    let focus = null;
-    if (a && host.contains(a)) focus = a.matches('[data-setlist-search]') ? 'search' : a.matches('[data-setlist-type]') ? 'type' : null;
-    return { type: type ? type.value : '', search: search ? search.value : '', focus };
+    let focus = null, brk = null;
+    if (a && host.contains(a)) {
+      if (a.matches('[data-sl-break]')) brk = { id: a.dataset.slBreak, value: a.value, start: a.selectionStart, end: a.selectionEnd };
+      else focus = a.matches('[data-setlist-search]') ? 'search' : a.matches('[data-setlist-type]') ? 'type' : null;
+    }
+    return { type: type ? type.value : '', search: search ? search.value : '', focus, brk };
   }
   function slRestore(host, k) {
     const type = host.querySelector('[data-setlist-type]');
@@ -747,6 +756,10 @@
     if (search) { search.value = k.search; slFilter(); }
     const el = k.focus === 'search' ? search : k.focus === 'type' ? type : null;
     if (el) el.focus();
+    if (k.brk) {
+      const b = U.$$('[data-sl-break]', host).find((x) => x.dataset.slBreak === k.brk.id);
+      if (b) { b.value = k.brk.value; b.focus(); try { b.setSelectionRange(k.brk.start, k.brk.end); } catch (x) { /* ignore */ } }
+    }
     const count = document.getElementById('sl-count');
     if (count && ctx.day) count.outerHTML = Views.setlistCount(ctx.day);
     if (ctx.slCopy === (ctx.day && ctx.day.id)) renderSlCopy();
@@ -776,6 +789,14 @@
       ${others.map((x) => `<button class="btn btn-sm" data-act="sl-copy-go" data-day="${U.esc(x.id)}">${U.esc(U.fmtDate(x.date, { weekday: 'short', month: 'short', day: 'numeric' }))}${x.city ? ' · ' + U.esc(x.city) : ''} (${Setlist.count(x.setlist)})</button>`).join('')}
       <button class="btn btn-sm btn-ghost" data-act="sl-copy-close">Cancel</button>
     </div>`;
+  }
+  function slSaveLabel(input) {
+    const d = ctx.day;
+    if (!d) return;
+    if (Setlist.setLabel(d.setlist, input.dataset.slBreak, input.value)) {
+      input.value = d.setlist.find((x) => x.id === input.dataset.slBreak).title;
+      Store.save(true);
+    }
   }
   function slUndo(dayId, removed) {
     const day = Store.day(dayId);
@@ -839,7 +860,7 @@
   app.addEventListener('input', (ev) => {
     const t = ev.target;
     if (t.matches('[data-setlist-search]')) { slFilter(); return; }
-    if (t.matches('[data-setlist-type]')) return;
+    if (t.matches('[data-setlist-type]') || t.matches('[data-sl-break]')) return;
     if (t.dataset.adv && ctx.advance && t.type !== 'checkbox') {
       const r = ctx.advance.rows[+t.dataset.i];
       if (r) r[t.dataset.adv] = t.value;
@@ -863,6 +884,7 @@
 
   app.addEventListener('change', (ev) => {
     const t = ev.target;
+    if (t.matches && t.matches('[data-sl-break]')) { slSaveLabel(t); return; }
     if (t.dataset.act === 'import') return handleImport(t);
     if (t.dataset.act === 'toggle-exp') { ctx.printExp = t.checked; renderPrint(); return; }
     if (t.dataset.act === 'advance') {
@@ -1067,12 +1089,19 @@
         if (Setlist.move(d.setlist, d.setlist.findIndex((x) => x.id === b.dataset.id), act === 'sl-up' ? -1 : 1)) slChanged();
         break;
       case 'sl-encore': if (Setlist.addEncore(d.setlist)) slChanged(); break;
+      case 'sl-break': {
+        const item = Setlist.addBreak(d.setlist);
+        slChanged();
+        const input = U.$$('[data-sl-break]', app).find((x) => x.dataset.slBreak === item.id);
+        if (input) { input.focus(); input.select(); }
+        break;
+      }
       case 'sl-del': {
         const gone = Setlist.remove(d.setlist, b.dataset.id);
         if (!gone) break;
         slChanged();
         const dayId = d.id;
-        U.toast(gone.item.encore ? 'Encore divider taken out' : `Took out "${gone.item.title}"`, { label: 'Undo', onClick: () => slUndo(dayId, gone) });
+        U.toast(gone.item.encore ? 'Encore divider taken out' : gone.item.break ? `Took out the break "${gone.item.title}"` : `Took out "${gone.item.title}"`, { label: 'Undo', onClick: () => slUndo(dayId, gone) });
         break;
       }
       case 'sl-copy': ctx.slCopy = d.id; renderSlCopy(); break;
