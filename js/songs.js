@@ -57,9 +57,8 @@
     const r = fs().doc(fs().collection(db(), 'bandSongs'));
     const now = fs().serverTimestamp();
     const song = { title: t, ownerUid: Cloud.user.uid, memberUids: Cloud.bandUids(), createdAt: now, updatedAt: now };
-    // Show it right away; the snapshot (from the local cache) confirms it.
-    state.songs = [...state.songs, Object.assign({ id: r.id }, song)].sort(byTitle);
-    emit();
+    // No optimistic insert here: Firestore's snapshot already includes the pending write, and
+    // a local insert gets overwritten by a snapshot queued before this write (the list flickers).
     await fs().setDoc(r, song);
     return Object.assign({ id: r.id }, song);
   }
