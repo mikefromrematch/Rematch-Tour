@@ -540,4 +540,4 @@ body.public-doc .brand { pointer-events: none; }
 .sl-copy { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--line); }
 .sl-copy .small { width: 100%; }
 .toast button { margin-left: 10px; background: transparent; border: 0; color: var(--accent); font: inherit; font-weight: 700; text-transform: uppercase; cursor: pointer; }
-.toast.has-action { pointer-events: auto; }
+.toast.show.has-action { pointer-events: auto; }

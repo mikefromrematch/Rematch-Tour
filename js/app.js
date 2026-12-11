@@ -1063,7 +1063,8 @@
       case 'do-print': window.print(); break;
       case 'sl-add': slAddTitle(b.dataset.title); break;
       case 'sl-up': case 'sl-down':
-        if (Setlist.move(d.setlist, +b.dataset.i, act === 'sl-up' ? -1 : 1)) slChanged();
+        // By id, not position: the list may have changed underneath (a deferred cloud update).
+        if (Setlist.move(d.setlist, d.setlist.findIndex((x) => x.id === b.dataset.id), act === 'sl-up' ? -1 : 1)) slChanged();
         break;
       case 'sl-encore': if (Setlist.addEncore(d.setlist)) slChanged(); break;
       case 'sl-del': {

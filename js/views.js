@@ -356,8 +356,8 @@
     let n = 0;
     const rows = day.setlist.map((x, i) => {
       const moves = `
-          <button class="sl-btn" data-act="sl-up" data-i="${i}" aria-label="Move up" ${i === 0 ? 'disabled' : ''}>↑</button>
-          <button class="sl-btn" data-act="sl-down" data-i="${i}" aria-label="Move down" ${i === day.setlist.length - 1 ? 'disabled' : ''}>↓</button>
+          <button class="sl-btn" data-act="sl-up" data-id="${e(x.id)}" aria-label="Move up" ${i === 0 ? 'disabled' : ''}>↑</button>
+          <button class="sl-btn" data-act="sl-down" data-id="${e(x.id)}" aria-label="Move down" ${i === day.setlist.length - 1 ? 'disabled' : ''}>↓</button>
           <button class="sl-btn x" data-act="sl-del" data-id="${e(x.id)}" aria-label="Remove">×</button>`;
       if (x.encore) return `<div class="sl-row sl-encore"><span class="sl-n"></span><span class="sl-enc">Encore</span>${moves}</div>`;
       n++;

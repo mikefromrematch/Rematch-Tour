@@ -91,18 +91,25 @@
     // action: optional { label, onClick } shown as a button (e.g. Undo); the toast stays 5s then.
     toast(msg, action) {
       const el = document.getElementById('toast');
-      el.textContent = msg;
+      el.textContent = msg;               // also drops any earlier action button
       el.classList.toggle('has-action', !!action);
+      const hide = () => el.classList.remove('show', 'has-action');
       if (action) {
+        let done = false;
         const b = document.createElement('button');
         b.type = 'button';
         b.textContent = action.label;
-        b.addEventListener('click', () => { el.classList.remove('show'); action.onClick(); });
+        b.addEventListener('click', () => {
+          if (done || !el.classList.contains('show')) return;   // once, and only while visible
+          done = true;
+          hide();
+          action.onClick();
+        });
         el.append(' ', b);
       }
       el.classList.add('show');
       clearTimeout(U._toastT);
-      U._toastT = setTimeout(() => el.classList.remove('show'), action ? 5000 : 2200);
+      U._toastT = setTimeout(hide, action ? 5000 : 2200);
     },
 
     telHref(p) { return 'tel:' + String(p || '').replace(/[^\d+]/g, ''); },
