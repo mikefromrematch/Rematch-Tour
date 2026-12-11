@@ -37,7 +37,6 @@
 .ds-table .muted, .daysheet .muted { color: #666; }
 .ds-table tr.is-us .muted { color: #ccc; }
 .ds-notes { white-space: pre-wrap; }
-.ds-foot { margin-top: 18px; padding-top: 6px; border-top: 1px solid #ccc; font-size: 8pt; color: #888; text-align: right; }
 
 @media (max-width: 640px) {
   .daysheet { padding: 20px 16px; font-size: 10pt; }

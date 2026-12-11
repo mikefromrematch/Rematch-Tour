@@ -112,7 +112,6 @@
       ${block('Day of Show Contacts', contactsBody)}
       ${block('Expenses', expBody)}
       ${opts.expenses && day.settlement && ShowDay.settle(day).hasDeal ? block('Settlement', `<div class="ds-settle">${ShowDay.settlementSummary(day)}</div>`) : ''}
-      <footer class="ds-foot">${e(s.bandName)} · printed ${e(new Date().toLocaleString())}</footer>
     </article>`;
   }
 

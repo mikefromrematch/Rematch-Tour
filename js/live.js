@@ -40,13 +40,14 @@
   }
 
   // App Check (reCAPTCHA Enterprise, now "Fraud Defense") proves AI requests come from this site. Firebase enforces it for
-  // AI Logic from 2027-01-21. Web only: the desktop app runs from file://, where reCAPTCHA can't.
+  // AI Logic from 2027-01-21. The desktop app (1.7+) loads the site, so it works there too; only the
+  // bundled file:// fallback (first launch with no connection) can't, since reCAPTCHA needs the domain.
   // On localhost the SDK uses a debug token instead: it prints one to the console, which must be
   // added in Firebase console → App Check → Apps → Manage debug tokens.
   let appCheckReady = null;
   function appCheck(app) {
     const key = window.RECAPTCHA_SITE_KEY;
-    if (!key || /Electron/i.test(navigator.userAgent) || location.protocol === 'file:') return null;
+    if (!key || location.protocol === 'file:') return null;
     if (!appCheckReady) {
       if (/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname)) self.FIREBASE_APPCHECK_DEBUG_TOKEN = true;
       appCheckReady = import(SDK + 'firebase-app-check.js')

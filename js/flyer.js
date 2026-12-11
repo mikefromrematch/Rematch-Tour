@@ -100,8 +100,8 @@
     if (/too-big/.test(m)) return 'That PDF is over 15 MB. Try a screenshot or photo of the flyer instead.';
     if (/not-image|unreadable/.test(m)) return "Couldn't open that file. Use a photo, screenshot, or PDF of the flyer.";
     if (/429|quota|RESOURCE_EXHAUSTED/i.test(m)) return 'Too many flyer reads right now. Wait a minute and try again.';
-    if (/app.?check/i.test(m)) return /Electron/i.test(navigator.userAgent)
-      ? "Reading files with AI isn't available in the desktop app. Use it on tm.rematchtheband.com instead."
+    if (/app.?check/i.test(m)) return location.protocol === 'file:'
+      ? "Reading files with AI needs a connection to tm.rematchtheband.com. Connect to the internet and restart the app."
       : 'Reading files with AI was blocked by Firebase App Check. Reload the page and try again.';
     if (/fetch|network|Failed to fetch|offline/i.test(m)) return "Couldn't reach the flyer reader. Check your connection and try again.";
     return "Couldn't read the flyer (" + m.slice(0, 140) + ').';

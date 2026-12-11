@@ -26,7 +26,7 @@ A static web app with **no build step and no npm for the web app**. Plain classi
 | `js/views.js`, `js/liveviews.js` | HTML string renderers (escape everything with `e()`) |
 | `js/app.js` | Hash router + event delegation. Day inputs use `data-bind="path"` and write straight into the day object. `rerenderSection(name)` re-renders one card and keeps focus |
 | `sw.js` | Offline cache. **Bump `CACHE` (`rematch-tour-vN`) and add new JS files to `SHELL`** when shipping |
-| `desktop/` | Electron wrapper. `scripts/copy-web.js` copies the web app in. Bump `version` in `desktop/package.json` for a new build |
+| `desktop/` | Electron wrapper. Since 1.7 it **loads https://tm.rematchtheband.com** (so web pushes reach the desktop app and App Check works); the copy made by `scripts/copy-web.js` is only a fallback for a first launch with no connection. `preload.js` moves data from the old file:// app once (flag `moved-to-site.json` in userData). `RT_USER_DATA` / `RT_SITE` env vars point tests at a throwaway profile / another site. Bump `version` in `desktop/package.json` only when `main.js`/`preload.js` change |
 | `firestore.rules` | Security rules. **Publishing is manual** in the Firebase console (Firestore → Rules); keep this file and the console in sync |
 
 ## Firebase (project `rematch-tour-d8c2a`, free Spark plan, no billing)
@@ -34,7 +34,7 @@ A static web app with **no build step and no npm for the web app**. Plain classi
 - Auth: Email/Password, Google, and Anonymous (anonymous is used for live links when signed out).
 - Authorized domains include `tm.rematchtheband.com` and `mikefromrematch.github.io`.
 - Firestore: `tours`, `tours/*/days`, `liveTours`, `bandDocs`, `bandDocs/*/chunks`, `publicDocs` (venue-link lookup, get only). Rules: members only; any member can invite, the owner removes members; invites need a verified email; admin (verified `mike@rematchtheband.com`) can read and edit everything but can't delete others' tours or change the owner.
-- AI Logic: Gemini Developer API (free). **Firebase auto-enforces App Check for AI Logic on 2027-01-21.** The web app runs App Check with reCAPTCHA Enterprise, now called Fraud Defense (key "Rematch Tour web" in the project's Cloud console; Firebase no longer accepts classic v3 keys; free up to 10k assessments/month; `RECAPTCHA_SITE_KEY` in `js/firebase-config.js`, started in `Live.init`; AI calls wait on `Live.appCheckReady()`). On localhost it uses a debug token (register it in Firebase console → App Check). Electron can't do reCAPTCHA, so AI features stop working in the desktop app once enforced. Enforce App Check only for AI Logic, **never for Firestore or Auth** (that would break Electron and live links).
+- AI Logic: Gemini Developer API (free). **Firebase auto-enforces App Check for AI Logic on 2027-01-21.** The web app runs App Check with reCAPTCHA Enterprise, now called Fraud Defense (key "Rematch Tour web" in the project's Cloud console; Firebase no longer accepts classic v3 keys; free up to 10k assessments/month; `RECAPTCHA_SITE_KEY` in `js/firebase-config.js`, started in `Live.init`; AI calls wait on `Live.appCheckReady()`). On localhost it uses a debug token (register it in Firebase console → App Check). The desktop app gets tokens too, because it loads the real site (only its offline file:// fallback can't). Enforce App Check only for AI Logic, **never for Firestore or Auth** (that would break Electron and live links).
 - **Cloud Storage is not available on Spark**, so files must live in Firestore (chunked) or the plan has to change.
 
 ## Security

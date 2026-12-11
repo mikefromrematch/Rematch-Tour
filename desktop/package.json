@@ -1,7 +1,7 @@
 {
   "name": "rematch-tour",
   "productName": "Rematch Tour",
-  "version": "1.6.0",
+  "version": "1.7.0",
   "description": "Tour manager for Rematch — dates, day sheets, directions and expenses.",
   "author": "Rematch",
   "license": "UNLICENSED",
@@ -21,7 +21,7 @@
     "productName": "Rematch Tour",
     "artifactName": "Rematch-Tour-${version}-${os}-${arch}.${ext}",
     "directories": { "output": "dist", "buildResources": "build" },
-    "files": ["main.js", "app/**/*"],
+    "files": ["main.js", "preload.js", "app/**/*"],
     "mac": {
       "target": [{ "target": "dmg", "arch": ["arm64", "x64"] }],
       "category": "public.app-category.productivity",
