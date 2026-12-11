@@ -1078,7 +1078,7 @@
       }
       case 'leave-tour': {
         const t = Store.tours().find((x) => x.id === b.dataset.id);
-        if (t && confirm(`Leave "${t.name}"? It will be removed from your devices. The owner can invite you again.`)) {
+        if (t && confirm(`Leave "${t.name}"? It will be removed from your devices. Anyone on the tour can invite you again.`)) {
           Cloud.leaveTour(t).then(() => { U.toast('You left the tour'); route(); }).catch((e) => U.toast(Cloud.friendly(e)));
         }
         break;

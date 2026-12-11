@@ -526,6 +526,7 @@
     }
     const me = Cloud.user.uid;
     const owner = t.role === 'owner' || Cloud.isAdmin();
+    const canInvite = owner || !!(t.members && t.members[me]); // editors can invite too (rules allow it)
     const members = Object.entries(t.members || {}).sort((a, b) => (a[1].role === 'owner' ? -1 : 1) - (b[1].role === 'owner' ? -1 : 1));
     return `<section class="card" id="members-card">
       <div class="card-h"><h2>Band &amp; Crew</h2><span class="muted small">${e(t.name)}</span></div>
@@ -542,17 +543,19 @@
           <div class="avatar">✉</div>
           <div class="member-main"><strong>${e(em)}</strong><div class="small muted">Invited · joins when they sign in with this email</div></div>
           <span class="badge badge-travel">Invited</span>
-          ${owner ? `<button class="x" data-act="cancel-invite" data-email="${e(em)}" title="Cancel invite">×</button>` : ''}
+          ${canInvite ? `<button class="x" data-act="cancel-invite" data-email="${e(em)}" title="Cancel invite">×</button>` : ''}
         </div>`).join('')}
       </div>
-      ${owner ? `
+      ${canInvite ? `
       <form class="inline-form" data-form="invite">
         <input name="email" type="email" placeholder="Bandmate's email" required autocomplete="off">
         <button class="btn btn-primary btn-sm" type="submit">Invite to edit</button>
       </form>
       <div id="invite-note"></div>
-      <p class="small muted">Editors can change everything in this tour. Only you can invite or remove people or delete the tour.</p>`
-      : '<p class="small muted">Only the owner can invite or remove people.</p>'}
+      <p class="small muted">${t.role === 'owner'
+        ? 'Editors can change everything in this tour and invite people. Only you can remove people or delete the tour.'
+        : 'Anyone on the tour can invite people. Only the owner can remove people or delete the tour.'}</p>`
+      : ''}
     </section>`;
   }
 

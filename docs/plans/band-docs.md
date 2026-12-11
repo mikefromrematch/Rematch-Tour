@@ -61,5 +61,5 @@ bandDocs/{docId}/chunks/{i}   { data: base64 string (≤ ~700 KB) }
 ## Also open (not part of this feature)
 
 - Restrict the Firebase API key in Google Cloud to the needed APIs (no referrer restriction, because of Electron).
-- App Check for AI Logic auto-enforces on 2027-01-21; set up reCAPTCHA before then.
-- Let editors invite people (currently owner/admin only)? Mike hasn't decided.
+- ~~App Check for AI Logic~~: wired up with reCAPTCHA Enterprise (Fraud Defense) and registered in Firebase App Check.
+- ~~Let editors invite people~~: done (editors can add and cancel invites; removing people stays with the owner).

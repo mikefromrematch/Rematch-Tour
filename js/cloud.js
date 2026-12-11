@@ -277,16 +277,19 @@
 
   function applyMeta(t, data) {
     const uid = Cloud.user.uid;
+    const roster = JSON.stringify([t.ownerUid, t.members, t.invites]);
     t.ownerUid = data.ownerUid;
     t.members = data.members || {};
     t.invites = data.invites || [];
     t.role = (t.members[uid] && t.members[uid].role) || (t.admin ? 'admin' : 'editor');
+    // Who's on the tour changed (invite sent or cancelled, someone joined or left): redraw Band & Crew.
+    const rosterChanged = roster !== JSON.stringify([t.ownerUid, t.members, t.invites]);
     const remote = { name: data.name || '', live: data.live ? { id: data.live.id, opts: data.live.opts || {} } : null };
     const rh = Live.hash(stable(remote));
     const lh = metaHash(t);
-    if (rh === lh) { t.syncMeta = rh; return false; }
+    if (rh === lh) { t.syncMeta = rh; return rosterChanged; }
     const localChanged = lh !== t.syncMeta;
-    if (localChanged && t.syncMeta) { schedulePush(); return false; } // our unsent change wins
+    if (localChanged && t.syncMeta) { schedulePush(); return rosterChanged; } // our unsent change wins
     t.name = remote.name;
     if (remote.live) {
       if (!t.live || t.live.id !== remote.live.id) t.live = { id: remote.live.id, opts: remote.live.opts, hash: null, syncedAt: null };

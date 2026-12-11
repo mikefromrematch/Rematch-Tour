@@ -8,6 +8,7 @@
 
   async function loadAI() {
     const f = await Live.init();
+    await Live.appCheckReady(); // so the first AI request already carries an App Check token
     if (!aiMod) aiMod = await import(Live.sdk + 'firebase-ai.js');
     return { app: f.app, ai: aiMod };
   }
@@ -99,7 +100,9 @@
     if (/too-big/.test(m)) return 'That PDF is over 15 MB. Try a screenshot or photo of the flyer instead.';
     if (/not-image|unreadable/.test(m)) return "Couldn't open that file. Use a photo, screenshot, or PDF of the flyer.";
     if (/429|quota|RESOURCE_EXHAUSTED/i.test(m)) return 'Too many flyer reads right now. Wait a minute and try again.';
-    if (/app.?check/i.test(m)) return 'Flyer reading was blocked by Firebase App Check. It needs to be set up for this site.';
+    if (/app.?check/i.test(m)) return /Electron/i.test(navigator.userAgent)
+      ? "Reading files with AI isn't available in the desktop app. Use it on tm.rematchtheband.com instead."
+      : 'Reading files with AI was blocked by Firebase App Check. Reload the page and try again.';
     if (/fetch|network|Failed to fetch|offline/i.test(m)) return "Couldn't reach the flyer reader. Check your connection and try again.";
     return "Couldn't read the flyer (" + m.slice(0, 140) + ').';
   }

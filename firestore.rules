@@ -10,7 +10,7 @@ rules_version = '2';
 // publicDocs/{publicId}     venue link lookup: publicId -> docId
 //
 // - Only members of a tour can read or edit it and its days.
-// - Only the owner can invite, remove people, or delete the tour.
+// - Any member can invite people (and cancel invites); only the owner can remove people or delete the tour.
 // - Someone invited by email can add themselves once they sign in with that (verified) email.
 // - Anyone with a live link can read that one link; nobody can list links.
 // - The admin account (verified email below) can see and edit every tour, but not delete
@@ -66,8 +66,10 @@ service cloud.firestore {
         || (isAdmin()
           && request.resource.data.ownerUid == resource.data.ownerUid
           && resource.data.ownerUid in request.resource.data.memberUids)
-        // Editors: tour name and live link only.
-        || (isMember() && changed().hasOnly(['name', 'live', 'updatedAt']))
+        // Editors: tour name, live link, and inviting people (add or cancel invites).
+        // Removing members and deleting the tour stay with the owner.
+        || (isMember() && changed().hasOnly(['name', 'live', 'updatedAt', 'invites'])
+          && request.resource.data.invites is list && request.resource.data.invites.size() <= 50)
         // Accepting an invite: add yourself as an editor and remove your invite.
         || (invited()
           && changed().hasOnly(['memberUids', 'members', 'invites'])

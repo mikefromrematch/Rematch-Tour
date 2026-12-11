@@ -33,8 +33,8 @@ A static web app with **no build step and no npm for the web app**. Plain classi
 
 - Auth: Email/Password, Google, and Anonymous (anonymous is used for live links when signed out).
 - Authorized domains include `tm.rematchtheband.com` and `mikefromrematch.github.io`.
-- Firestore: `tours`, `tours/*/days`, `liveTours`, `bandDocs`, `bandDocs/*/chunks`, `publicDocs` (venue-link lookup, get only). Rules: members only; the owner manages members; invites need a verified email; admin (verified `mike@rematchtheband.com`) can read and edit everything but can't delete others' tours or change the owner.
-- AI Logic: Gemini Developer API (free). **App Check is unenforced for AI Logic but Firebase will auto-enforce it on 2027-01-21.** After that, AI features (flyer, advance email, receipts) need reCAPTCHA set up for App Check (web only; Electron can't do reCAPTCHA).
+- Firestore: `tours`, `tours/*/days`, `liveTours`, `bandDocs`, `bandDocs/*/chunks`, `publicDocs` (venue-link lookup, get only). Rules: members only; any member can invite, the owner removes members; invites need a verified email; admin (verified `mike@rematchtheband.com`) can read and edit everything but can't delete others' tours or change the owner.
+- AI Logic: Gemini Developer API (free). **Firebase auto-enforces App Check for AI Logic on 2027-01-21.** The web app runs App Check with reCAPTCHA Enterprise, now called Fraud Defense (key "Rematch Tour web" in the project's Cloud console; Firebase no longer accepts classic v3 keys; free up to 10k assessments/month; `RECAPTCHA_SITE_KEY` in `js/firebase-config.js`, started in `Live.init`; AI calls wait on `Live.appCheckReady()`). On localhost it uses a debug token (register it in Firebase console → App Check). Electron can't do reCAPTCHA, so AI features stop working in the desktop app once enforced. Enforce App Check only for AI Logic, **never for Firestore or Auth** (that would break Electron and live links).
 - **Cloud Storage is not available on Spark**, so files must live in Firestore (chunked) or the plan has to change.
 
 ## Security

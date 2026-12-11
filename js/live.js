@@ -32,10 +32,28 @@
         try { db = fs.initializeFirestore(app, { localCache: fs.persistentLocalCache({ tabManager: fs.persistentMultipleTabManager() }) }); }
         catch (e) { db = fs.getFirestore(app); }
         fb = { app, fs, authM, db, auth: authM.getAuth(app) };
+        appCheck(app); // not awaited: App Check only guards the AI features
         return fb;
       }).catch((e) => { fbLoading = null; throw e; });
     }
     return fbLoading;
+  }
+
+  // App Check (reCAPTCHA Enterprise, now "Fraud Defense") proves AI requests come from this site. Firebase enforces it for
+  // AI Logic from 2027-01-21. Web only: the desktop app runs from file://, where reCAPTCHA can't.
+  // On localhost the SDK uses a debug token instead: it prints one to the console, which must be
+  // added in Firebase console → App Check → Apps → Manage debug tokens.
+  let appCheckReady = null;
+  function appCheck(app) {
+    const key = window.RECAPTCHA_SITE_KEY;
+    if (!key || /Electron/i.test(navigator.userAgent) || location.protocol === 'file:') return null;
+    if (!appCheckReady) {
+      if (/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname)) self.FIREBASE_APPCHECK_DEBUG_TOKEN = true;
+      appCheckReady = import(SDK + 'firebase-app-check.js')
+        .then((m) => m.initializeAppCheck(app, { provider: new m.ReCaptchaEnterpriseProvider(key), isTokenAutoRefreshEnabled: true }))
+        .catch((e) => { console.warn('App Check', e); return null; });
+    }
+    return appCheckReady;
   }
 
   async function user() {
@@ -169,6 +187,7 @@
 
   const Live = {
     sdk: SDK,
+    appCheckReady: () => appCheckReady || Promise.resolve(null),
     init,
     hash,
     viewing: null,      // id of the live tour being viewed (viewer mode), else null
