@@ -55,7 +55,7 @@ A static web app with **no build step and no npm for the web app**. Plain classi
 - Mobile-first; dark UI; accent blue `--accent`; headings in Oswald.
 - AI or imported data always goes through a **review step** before it's saved.
 - Changes from the cloud apply in place (same day object) so open inputs stay bound; don't re-render while the user is typing (`cloudRerender`).
-- Commits end with the Co-Authored-By line. Deploys: pushing to `main` deploys Pages (re-run the job if `deploy-pages` flakes); desktop builds run via the "Build desktop apps" workflow (`workflow_dispatch`) and the installers show up as run artifacts.
+- Commits end with the Co-Authored-By line. Deploys: pushing to `main` deploys Pages (separate build and deploy jobs; that fixed the "No artifacts named github-pages" failures); desktop builds run via the "Build desktop apps" workflow (`workflow_dispatch`) and the installers show up as run artifacts.
 
 ## Planned next
 
