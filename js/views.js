@@ -873,11 +873,12 @@
   /* ---------- Print ---------- */
   // Printed setlist: one page, big black-on-white type that steps down for longer sets.
   function setlistPrint(d) {
-    const size = Setlist.printSize(Setlist.count(d.setlist));
+    const size = Setlist.printSize(Setlist.count(d.setlist), d.setlist.filter((x) => x.break).length);
     const where = [d.venue && d.venue.name, d.city].filter(Boolean).join(', ');
     let n = 0;
     const rows = d.setlist.map((x) => {
       if (x.encore) return '<li class="sl-p-encore"><span>Encore</span></li>';
+      if (x.break) return `<li class="sl-p-break">${e(x.title)}</li>`;
       n++;
       return `<li class="sl-p-song" style="font-size:${size}pt"><span class="sl-p-n">${n}</span><span class="sl-p-t">${e(x.title)}</span></li>`;
     }).join('');

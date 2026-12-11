@@ -81,9 +81,10 @@
     : x.break ? { id: U.uid(), title: x.title, break: true } : { id: U.uid(), title: x.title }));
 
   // Printed song size in pt: big for a short set, shrinking with the song count so the whole
-  // set fits one Letter page (about 580pt of lines once the header and encore rule are in).
-  function printSize(n) {
-    return Math.max(16, Math.min(60, Math.floor(580 / Math.max(1, n))));
+  // set fits one Letter page (about 580pt of lines once the header and encore rule are in;
+  // each break line takes about 25pt of that).
+  function printSize(n, breaks = 0) {
+    return Math.max(14, Math.min(60, Math.floor((580 - 25 * breaks) / Math.max(1, n))));
   }
 
   window.Setlist = { MAX, BREAK, clean, add, addEncore, hasEncore, addBreak, setLabel, isSong, breakLabels, move, remove, restore, count, titles, copy, printSize };

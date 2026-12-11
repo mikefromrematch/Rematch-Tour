@@ -1,6 +1,6 @@
 # Setlist breaks: short design
 
-Date: 2026-12-11. Status: approved by Mike ("lets build it").
+Date: 2026-12-11. Status: approved by Mike ("lets build it") and built. Printed breaks are 14pt bold italic; the print size reserves about 25pt per break (min song size 14pt).
 
 ## Why
 

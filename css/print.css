@@ -59,6 +59,8 @@
 .sl-p-t { min-width: 0; overflow-wrap: anywhere; }
 .sl-p-encore { display: flex; align-items: center; gap: 12px; margin: 10px 0; font: 700 12pt var(--head); letter-spacing: .3em; text-transform: uppercase; }
 .sl-p-encore::before, .sl-p-encore::after { content: ''; flex: 1; border-top: 3px solid #111; }
+.sl-p-break { display: flex; align-items: center; justify-content: center; gap: 10px; margin: 2px 0 4px; font: italic 700 14pt var(--body); color: #222; letter-spacing: .04em; break-inside: avoid; }
+.sl-p-break::before, .sl-p-break::after { content: '—'; color: #999; font-style: normal; }
 .sl-p-empty { font: 14pt var(--body); color: #666; }
 @media (max-width: 640px) {
   .sl-sheet { padding: 20px 16px; }
