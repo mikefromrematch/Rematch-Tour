@@ -111,17 +111,10 @@
     plain.clear();
   }
 
-  // Everyone on any tour I'm on (not tours the admin merely opened).
-  function bandUids() {
-    const s = new Set([Cloud.user.uid]);
-    Store.ownTours().filter((t) => t.cloud && !t.admin && t.members).forEach((t) => Object.keys(t.members).forEach((u) => s.add(u)));
-    return [...s].sort();
-  }
-
   // Keep "who can read" on my docs in step with my tours.
   function syncMembers() {
     if (!state.unsub || !Cloud.toursReady || !Cloud.toursReady()) return;
-    const want = bandUids();
+    const want = Cloud.bandUids();
     state.docs.filter((d) => d.ownerUid === state.uid).forEach((d) => {
       const have = [...(d.memberUids || [])].sort();
       if (have.join() === want.join()) return;
@@ -165,7 +158,7 @@
         // A new slot: create the (empty) record first so the rules can check who may add chunks.
         ref = fs().doc(fs().collection(db(), 'bandDocs'));
         await fs().setDoc(ref, {
-          kind, title: title || slot(kind).title, ownerUid: u.uid, memberUids: bandUids(), file: null, publicId: null,
+          kind, title: title || slot(kind).title, ownerUid: u.uid, memberUids: Cloud.bandUids(), file: null, publicId: null,
           createdAt: serverTimestamp(), updatedAt: serverTimestamp(), updatedBy: by,
         });
       }

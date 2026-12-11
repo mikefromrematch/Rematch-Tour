@@ -566,8 +566,16 @@
     emit('change', { tours: true });
   }
 
+  // Everyone on any tour I'm on (not tours the admin merely opened): who can read band-wide
+  // things I add (Band Docs, songs).
+  function bandUids() {
+    const s = new Set([Cloud.user.uid]);
+    Store.ownTours().filter((t) => t.cloud && !t.admin && t.members).forEach((t) => Object.keys(t.members).forEach((u) => s.add(u)));
+    return [...s].sort();
+  }
+
   Object.assign(Cloud, {
-    isAdmin, listAllTours, openAsAdmin, closeAdminTour,
+    isAdmin, bandUids, listAllTours, openAsAdmin, closeAdminTour,
     isElectron,
     boot, signInGoogle, signUpEmail, signInEmail, resetPassword, resendVerification, refreshVerified, signOut,
     uploadTour, invite, cancelInvite, removeMember, leaveTour, deleteTourCloud, friendly,

@@ -500,3 +500,14 @@ body.public-doc .brand { pointer-events: none; }
   .modal-box { border-radius: 0; border: 0; }
   .doc-preview iframe { height: 62vh; }
 }
+
+/* Songs page */
+.song-add { display: flex; gap: 8px; }
+.song-add input { flex: 1; min-width: 0; }
+.songs-msg { color: #ffb86b; min-height: 1.2em; margin: 6px 0; }
+.songs-page input[data-songs-search] { width: 100%; margin-bottom: 8px; }
+.song-row { display: flex; align-items: center; gap: 8px; padding: 8px 0; border-top: 1px solid var(--line); min-height: 48px; }
+.song-row[hidden] { display: none; }
+.song-title { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.song-row.is-editing input { flex: 1; min-width: 0; }
+.song-row .x { width: 40px; height: 40px; border-radius: 8px; border: 1px solid var(--line); background: transparent; color: var(--muted); font-size: 20px; cursor: pointer; flex: none; }
