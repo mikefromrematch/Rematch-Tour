@@ -191,7 +191,7 @@
     if (!state.loaded) return '<p class="small muted">Loading the rider…</p>';
     const m = master();
     if (m && m.sections.length) {
-      return `${preview(m.sections)}${msg()}<div class="btn-row">${btn('edit-band', 'Edit')}${fileBtn('Replace from a file', 'btn-ghost')}</div>`;
+      return `${preview(m.sections)}${msg()}<div class="btn-row">${btn('edit-band', 'Edit')}<a class="btn btn-sm" href="#/rider/band">Print or save as PDF</a>${fileBtn('Replace from a file', 'btn-ghost')}</div>`;
     }
     return `<p class="small muted">Set it up once and every show gets its own copy, with the date, venue and times filled in.</p>${msg()}
       <div class="btn-row">${fileBtn('Read it from a PDF or photo', 'btn-primary')}${btn('type', 'Type it in')}</div>`;
@@ -234,23 +234,26 @@
     });
   }
 
-  // The printed page (#/rider/<dayId>), laid out like the band's own PDF.
+  // The printed page, laid out like the band's own PDF: #/rider/<dayId> for a show, or
+  // #/rider/band (day = null) for the general one with no show on it.
+  const back = (day) => (day ? `#/day/${e(day.id)}` : '#/docs');
   function print(day) {
-    const r = of(day);
+    const m = master();
+    const r = day ? of(day) : m && m.sections.length ? { own: false, sections: m.sections } : null;
     if (!r) return '';
     const isContact = (s) => /^contacts?$/i.test(s.title);
     const line = (l) => e(l).replace(/[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g, (m) => `<a href="mailto:${m}">${m}</a>`);
-    const h = head(day);
+    const h = day ? head(day) : [];
     return `
     <div class="print-toolbar no-print">
-      <a class="btn btn-ghost" href="#/day/${e(day.id)}">‹ Back</a>
+      <a class="btn btn-ghost" href="${back(day)}">‹ Back</a>
       <span class="small muted">${r.own ? 'Changed for this show' : 'Band rider'}</span>
       <button class="btn btn-primary" data-act="do-print">Print or save as PDF</button>
     </div>
     <div class="sheets"><div class="rd-sheet">
       <img src="assets/logo-rider.png" alt="${e(Store.settings().bandName || 'Rematch')}" class="rd-logo">
       <hr>
-      <div class="rd-show"><strong>${e(h[0])}</strong>${h.slice(1).map((l) => `<div>${e(l)}</div>`).join('')}</div>
+      ${day ? `<div class="rd-show"><strong>${e(h[0])}</strong>${h.slice(1).map((l) => `<div>${e(l)}</div>`).join('')}</div>` : ''}
       ${r.sections.map((s) => (isContact(s)
         ? `<section class="rd-contact"><h2>${e(s.title)}</h2><hr>${lines(s.text).map((l) => `<div>${line(l)}</div>`).join('')}</section>`
         : `<section><h2>${e(s.title)}</h2><ul>${lines(s.text).map((l) => `<li>${line(l)}</li>`).join('')}</ul></section>`)).join('')}
@@ -258,12 +261,14 @@
   }
 
   // The print page opened directly, before the rider has loaded (or with none set up).
-  const waiting = (day) => `<div data-rider-wait="${e(day.id)}"><p><a class="btn btn-ghost" href="#/day/${e(day.id)}">‹ Back</a></p>
+  const waiting = (day) => `<div data-rider-wait="${day ? e(day.id) : 'band'}"><p><a class="btn btn-ghost" href="${back(day)}">‹ Back</a></p>
     <div class="empty">${!signedIn() && Cloud.state !== 'loading' ? 'Sign in to see the rider.' : state.error ? e(state.error) : state.loaded ? 'The band rider isn\'t set up yet.' : 'Loading the rider…'}</div></div>`;
   function showWaiting() {
     const el = document.querySelector('[data-rider-wait]');
-    const day = el && findDay(el.dataset.riderWait);
-    if (day) app.innerHTML = print(day) || waiting(day);
+    if (!el) return;
+    const band = el.dataset.riderWait === 'band';
+    const day = band ? null : findDay(el.dataset.riderWait);
+    if (band || day) app.innerHTML = print(day) || waiting(day);
   }
 
   /* ---------- Events ---------- */

@@ -164,8 +164,8 @@
       ctx.day = d;
       app.innerHTML = Views.setlistPrint(d);
     } else if (view === 'rider') {
-      const d = Store.day(id);
-      if (!d) { location.replace(Views.link('/')); return; }
+      const d = id === 'band' ? null : Store.day(id);
+      if (!d && id !== 'band') { location.replace(Views.link('/')); return; }
       if (window.Cloud && Cloud.state !== 'off') Cloud.boot();
       Rider.start();
       app.innerHTML = Rider.print(d) || Rider.waiting(d);
