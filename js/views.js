@@ -451,7 +451,7 @@
             ${field('Capacity', 'venue.capacity', v.capacity)}
             ${field('Ages', 'venue.ages', v.ages, 'placeholder="21+ / All ages"')}
           </div>`)}
-        <div id="venue-memory" class="no-print">${venueMemory(d, {})}</div>
+        <div id="venue-memory" class="no-print"></div>
         ${card('Weather', 'weather', '<div id="weather-box">' + ShowDay.weatherHTML(d, ShowDay.cachedWeather(d)) + '</div>')}
         ${card('Directions', 'travel', travelSection(d))}
         ${card('Lodging', 'hotel', `
@@ -481,7 +481,8 @@
     if (Store.isShared()) return '';
     const hist = Venues.history(d, Store.ownTours());
     if (!hist.length) return '';
-    const played = hist.every((h) => h.day.date < U.today());
+    const past = (x) => x.date < U.today();
+    const played = hist.some((h) => past(h.day));
     const when = (x) => U.fmtDate(x.date, { month: 'short', day: 'numeric', year: 'numeric' });
     const money = (x) => {
       const r = ShowDay.settle(x);
@@ -500,7 +501,7 @@
       return `${{ contacts: 'Contacts', times: 'Times', venue: 'Venue details' }[o.key]}: ${what}`;
     };
     return card(played ? "You've played here" : 'Also at this venue', 'venuemem', `
-      <div><strong>${played ? 'Last' : 'Before this'}: ${e(when(last))}</strong> <span class="muted">· ${e(tour.name)}</span></div>
+      <div><strong>${past(last) ? 'Last' : 'Before this'}: ${e(when(last))}</strong> <span class="muted">· ${e(tour.name)}</span></div>
       ${times ? `<div>${e(times)}</div>` : ''}
       ${money(last) ? `<div>${e(money(last))}</div>` : ''}
       ${last.notes.trim() ? `<div class="vm-notes">${e(last.notes.trim())}</div>` : ''}
@@ -512,7 +513,7 @@
         <a class="btn btn-sm" href="#/day/${e(last.id)}">Open that day</a>
       </div>
       ${hist.length > 1 ? `<div class="vm-earlier small muted">Earlier: ${hist.slice(1, 4).map((h) => `<a href="#/day/${e(h.day.id)}">${e(when(h.day))}</a>${money(h.day) ? ' · ' + e(money(h.day)) : ''}`).join('<br>')}</div>` : ''}`,
-      `<span class="small muted">${hist.length} ${played ? `time${hist.length === 1 ? '' : 's'}` : `show${hist.length === 1 ? '' : 's'}`}</span>`);
+      `<span class="small muted">${hist.length} ${hist.every((h) => past(h.day)) ? 'time' : 'show'}${hist.length === 1 ? '' : 's'}</span>`);
   }
 
   function timelineHTML(tl) {

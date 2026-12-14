@@ -1,6 +1,6 @@
 # Venue memory: short design
 
-Date: 2026-12-14. Status: waiting for Mike's approval. Mike picked the approach ("From past shows").
+Date: 2026-12-14. Status: approved by Mike and built. Mike picked the approach ("From past shows").
 
 ## Why
 

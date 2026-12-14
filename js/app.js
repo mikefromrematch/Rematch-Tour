@@ -117,6 +117,7 @@
       if (!d) { location.replace(Views.link('/')); return; }
       ctx.day = d;
       app.innerHTML = inViewer ? LiveViews.viewerDay(d, viewer.meta) : Views.day(d);
+      drawVenueMemory();
       if (ctx.advance && ctx.advance.dayId !== d.id) ctx.advance = null;
       if (ctx.toolsDay !== d.id) { ctx.advMailOpen = false; ctx.guestMailOpen = false; ctx.toolsDay = d.id; }
       if (!inViewer && ctx.advance) renderAdvance();
