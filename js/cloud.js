@@ -554,7 +554,7 @@
     if (sync.days[t.id]) { sync.days[t.id].unsub(); delete sync.days[t.id]; }
     const days = await fs.getDocs(fs.collection(db, 'tours', t.id, 'days'));
     await Promise.all(days.docs.map((d) => fs.deleteDoc(d.ref)));
-    await Promise.all(days.docs.map((d) => ShowFlyer.forget(t.id, d.id)));
+    await Promise.all([ShowFlyer.TOUR, ...days.docs].map((d) => ShowFlyer.forget(t.id, d.id)));
     await Memories.removeAll(t.id);
     if (t.live) await fs.deleteDoc(fs.doc(db, 'liveTours', t.live.id)).catch(() => {});
     await fs.deleteDoc(fs.doc(db, 'tourViews', t.id)).catch(() => {}); // before the tour: the rules check who's on it

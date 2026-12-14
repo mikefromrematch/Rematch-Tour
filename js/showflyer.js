@@ -1,11 +1,13 @@
-/* The show's flyer, at the top of its day page: tours/{tourId}/flyers/{dayId}
+/* The show's flyer, at the top of its day page: tours/{tourId}/flyers/{dayId},
+ * and the whole tour's, at the top of the front page: tours/{tourId}/flyers/tour
  *   { uid, data: Bytes (JPEG, shrunk on this device), w, h, at }
  * The band adds, replaces and removes it; the tour's viewers see it. Never on share links or print.
  * Nothing about it is kept in the day itself, so syncing, shares and backups don't change.
  * (js/flyer.js is something else: reading dates off a flyer with AI.) */
 (function () {
   const e = U.esc;
-  const state = { key: '', tour: null, day: null, date: '', unsub: null, ready: false, pic: null };   // pic: { blob, url, w, h, at }
+  const TOUR = { id: 'tour' };   // stands in for a day on the front page
+  const state = { key: '', tour: null, day: null, date: '', last: null, unsub: null, ready: false, pic: null };   // pic: { blob, url, w, h, at }
   const busy = new Set();   // keys being added
   const fs = () => Cloud.f.fs;
   const ref = (tour, day) => fs().doc(Cloud.f.db, 'tours', tour, 'flyers', day);
@@ -21,7 +23,7 @@
 
   function watch(d) {
     const h = here(), key = h ? [h.tour, d.id, Cloud.user.uid].join('/') : '';
-    state.date = d.date;
+    Object.assign(state, { date: d.date, last: d });
     if (key && key === state.key && state.unsub) return;
     leave();
     if (!h) return;
@@ -63,7 +65,8 @@
 
   /* ---------- On the page ---------- */
   const file = (label, cls) => `<label class="btn ${cls}">${label}<input type="file" accept="image/*,application/pdf" data-sf-file="${e(state.tour)}/${e(state.day)}" hidden></label>`;
-  const picHTML = () => (state.pic ? `<button type="button" data-sf-act="open" aria-label="Open the show flyer"><img src="${e(state.pic.url)}" alt="Show flyer"></button>` : '');
+  const what = () => (state.day === TOUR.id ? 'tour flyer' : 'show flyer');
+  const picHTML = () => (state.pic ? `<button type="button" data-sf-act="open" aria-label="Open the ${what()}"><img src="${e(state.pic.url)}" alt="${what()}"></button>` : '');
   function addHTML() {
     if (!state.ready || state.pic || !canAdd()) return '';
     return busy.has(`${state.tour}/${state.day}`) ? '<button class="btn" disabled>Adding flyer…</button>' : file('Add flyer', '');
@@ -71,19 +74,21 @@
   function paint() {
     document.querySelectorAll('[data-sf]').forEach((el) => { el.innerHTML = el.dataset.sf === 'pic' ? picHTML() : addHTML(); });
   }
+  // Left empty until sign-in finishes; never on share links.
+  const mayShow = () => !Live.viewing || Live.kind === 'view';
   // Two places in the top box: the picture, and the Add button.
   function pic(d) {
-    if (d.type !== 'show') { leave(); return ''; }
+    if (d !== TOUR && d.type !== 'show') { leave(); return ''; }
     watch(d);
-    return here() ? `<div class="sf-pic" data-sf="pic">${picHTML()}</div>` : '';
+    return mayShow() ? `<div class="sf-pic" data-sf="pic">${picHTML()}</div>` : '';
   }
-  const add = (d) => (d.type === 'show' && canAdd() ? `<span class="sf-add" data-sf="add">${addHTML()}</span>` : '');
+  const add = (d) => ((d === TOUR || d.type === 'show') && mayShow() ? `<span class="sf-add" data-sf="add">${addHTML()}</span>` : '');
 
   function closeFull() { if (document.querySelector('.mem-full.is-flyer')) Memories.closeFull(); }
   function open() {
     const p = state.pic;
     if (!p) return;
-    Memories.openFull([{ id: 'flyer', blob: p.blob, t: p.url, w: p.w, h: p.h, alt: 'Show flyer', file: `rematch-${state.date}-flyer.jpg`,
+    Memories.openFull([{ id: 'flyer', blob: p.blob, t: p.url, w: p.w, h: p.h, alt: what(), file: `rematch-${state.date || 'tour'}-flyer.jpg`,
       extra: canAdd() ? `${file('Replace', 'btn-sm')}<button class="btn btn-sm btn-danger" data-sf-act="remove">Remove</button>` : '' }], 0, 'is-flyer');
   }
 
@@ -107,15 +112,15 @@
     return true;
   }
   function remove() {
-    if (!state.day || !confirm("Remove this show's flyer for everyone?")) return;
+    if (!state.day || !confirm(`Remove the ${what()} for everyone?`)) return;
     fs().deleteDoc(ref(state.tour, state.day)).catch((x) => U.toast(Cloud.friendly(x)));
   }
   // From "add dates from a flyer". One that's already there stays.
   async function keepFrom(tour, d, f, isNew) {
     if (!isNew) {
       try {
-        if ((await fs().getDoc(ref(tour, d.id))).exists()) { U.toast('That show already has a flyer, so it was left alone'); return; }
-      } catch (x) { U.toast("Couldn't keep the flyer. You can add it on the show's page."); return; }
+        if ((await fs().getDoc(ref(tour, d.id))).exists()) { U.toast(`${d === TOUR ? 'This tour' : 'That show'} already has a flyer, so it was left alone`); return; }
+      } catch (x) { U.toast("Couldn't keep the flyer. You can add it on the page itself."); return; }
     }
     await put(tour, d.id, f);
   }
@@ -132,7 +137,12 @@
     t.value = '';
     put(tour, day, f);
   });
-  window.addEventListener('cloud', (ev) => { if (ev.detail.type === 'auth' && !signedIn()) { leave(); paint(); } });
+  window.addEventListener('cloud', (ev) => {
+    if (ev.detail.type !== 'auth') return;
+    if (signedIn() && state.last && document.querySelector('[data-sf]')) watch(state.last);
+    else if (!signedIn()) leave();
+    paint();
+  });
 
-  window.ShowFlyer = { pic, add, keep, canAdd, keepFrom, forget };
+  window.ShowFlyer = { TOUR, pic, add, keep, canAdd, keepFrom, forget };
 })();

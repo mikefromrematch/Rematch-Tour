@@ -17,3 +17,7 @@
 1. **Its own record per show (picked):** small, loads only when the show is opened.
 2. A picture inside the day's data: simplest, but every change to a day would send it again, and share links would carry it.
 3. A memory with a "flyer" type: no new rule, but viewers would only see it with Memories ticked.
+
+## Tour flyer
+
+The front page has one too, stored the same way as `flyers/tour` (the same rule covers it). Adding dates from a flyer with several of them offers to keep it there.

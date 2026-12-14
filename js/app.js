@@ -114,7 +114,7 @@
     ctx.day = null;
     ctx.saved = null;
     ctx.pendingView = false;
-    ShowFlyer.keep(view === 'day' ? id : null);
+    ShowFlyer.keep(view === 'day' ? id : view === 'overview' ? ShowFlyer.TOUR.id : null);
     Memories.tidy();
     setNavLinks();
     document.body.classList.toggle('print-mode', view.startsWith('print') || view === 'setlist' || view === 'rider' || view === 'inputlist' || view === 'stageplot' || view === 'settlement');
@@ -395,7 +395,7 @@
       const t = Store.tour();
       f.rename = !!res.tourName && (!t.days.length || /^(rematch tour|new tour|tour)$/i.test(t.name.trim()));
       f.file = file;
-      f.canKeep = f.keep = res.shows.length === 1 && ShowFlyer.canAdd();
+      f.canKeep = f.keep = !!res.shows.length && ShowFlyer.canAdd();
       f.rows = res.shows.map((sh, i) => {
         const existing = !!flyerExisting(sh.date);
         return { ...sh, i, existing, include: true, match: null, useAddr: false, looking: false };
@@ -435,7 +435,9 @@
     U.toast([added && `Added ${added} date${added === 1 ? '' : 's'}`, updated && `filled in ${updated}`].filter(Boolean).join(', ') || 'Nothing added');
     route();
     geocodeCities(touched.filter((d) => d.city && d.venue.lat == null));
-    if (f.keep && touched.length === 1 && touched[0].type === 'show') ShowFlyer.keepFrom(Store.tour().id, touched[0], f.file, !!added);
+    // One date: that show's flyer. Several: the tour's.
+    if (f.keep && f.rows.length > 1 && touched.length) ShowFlyer.keepFrom(Store.tour().id, ShowFlyer.TOUR, f.file);
+    else if (f.keep && touched.length && touched[0].type === 'show') ShowFlyer.keepFrom(Store.tour().id, touched[0], f.file, !!added);
   }
 
   /* ---------- Show-day tools ---------- */

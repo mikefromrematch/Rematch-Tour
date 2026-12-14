@@ -121,6 +121,8 @@ textarea { resize: vertical; line-height: 1.5; }
 }
 .hero-title:focus { box-shadow: none; border-bottom: 2px solid var(--accent); border-radius: 0; }
 .hero-sub { color: var(--muted); margin-top: 4px; }
+.hero-row { display: flex; align-items: center; gap: 16px; }
+.hero-side { flex: 1; min-width: 0; }
 .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 10px; margin-top: 16px; }
 .stats > div { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 12px 14px; }
 .stats strong { display: block; font: 700 24px var(--head); }
@@ -475,7 +477,7 @@ body.viewer:not(.viewer-in) #nav-account { display: none; }
   .map { height: 220px; }
   .day-hero { padding: 16px; }
   .day-hero-actions, .day-hero-actions .btn { width: 100%; }
-  .sf-add { width: 100%; }
+  .day-hero-actions .sf-add { width: 100%; }
   .sf-pic img { max-width: 96px; max-height: 120px; }
   .adv-lbl { flex-basis: 100%; }
   .adv-thumbs .flyer-thumb { width: 48px; }
@@ -489,7 +491,8 @@ body.viewer:not(.viewer-in) #nav-account { display: none; }
   .fl-row { grid-template-columns: 24px 1fr; }
   .fl-row > input:not([type=checkbox]), .fl-date { grid-column: 2; }
   .link-row input { flex-basis: 100%; }
-  .hero-top { flex-wrap: wrap; }
+  .hero-top { flex-wrap: wrap; gap: 8px; }
+  .hero-top .hero-title { flex: 1 0 100%; }
   .tour-item { flex-direction: column; align-items: flex-start; }
 }
 

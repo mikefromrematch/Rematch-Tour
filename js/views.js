@@ -62,11 +62,14 @@
     return `
     ${!days.length && Viewers.list.length ? `<section class="card"><div class="card-h"><h2>Tours you can see</h2></div><div class="tour-list">${viewOnly()}</div></section>` : ''}
     <section class="hero">
+      <div class="hero-row">${ShowFlyer.pic(ShowFlyer.TOUR)}<div class="hero-side">
       <div class="hero-top">
         <input class="hero-title" data-tbind="name" value="${e(tour.name)}" aria-label="Tour name">
+        ${ShowFlyer.add(ShowFlyer.TOUR)}
         <button class="btn ${tour.live ? 'btn-live' : ''}" data-act="toggle-share">${tour.live ? '● Live link' : 'Share tour'}</button>
       </div>
       <div class="hero-sub">${e(range)}</div>
+      </div></div>
       <div id="share-host"></div>
       <div class="stats">
         <div><strong>${days.length}</strong><span>Dates</span></div>
@@ -894,7 +897,7 @@
         <div><strong>Found ${f.rows.length} date${f.rows.length === 1 ? '' : 's'} on the flyer</strong>
           <div class="muted small">Check them over and fix anything it misread, then add them.</div>
           ${f.tourName ? `<label class="chk chk-row"><input type="checkbox" data-fl="rename" ${f.rename ? 'checked' : ''}> Name this tour "${e(f.tourName)}"</label>` : ''}
-          ${f.canKeep ? `<label class="chk chk-row"><input type="checkbox" data-fl="keep" ${f.keep ? 'checked' : ''}> Keep this flyer on the show's page</label>` : ''}
+          ${f.canKeep ? `<label class="chk chk-row"><input type="checkbox" data-fl="keep" ${f.keep ? 'checked' : ''}> Keep this flyer on the ${f.rows.length === 1 ? "show's" : 'front'} page</label>` : ''}
         </div>
       </div>
       <div class="fl-list">

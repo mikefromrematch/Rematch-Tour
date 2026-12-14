@@ -98,8 +98,10 @@
     return `
     ${banner(meta)}
     <section class="hero">
+      <div class="hero-row">${ShowFlyer.pic(ShowFlyer.TOUR)}<div class="hero-side">
       <h1 class="hero-title-static">${e(tour.name)}</h1>
       <div class="hero-sub">${e(range)}</div>
+      </div></div>
       <div class="stats">
         <div><strong>${days.length}</strong><span>Dates</span></div>
         <div><strong>${shows}</strong><span>Shows</span></div>
