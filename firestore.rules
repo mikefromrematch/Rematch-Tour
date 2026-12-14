@@ -9,6 +9,7 @@ rules_version = '2';
 // bandDocs/{docId}/chunks/* the file, in pieces (Bytes)
 // publicDocs/{publicId}     venue link lookup: publicId -> docId
 // bandSongs/{songId}        one song in the band's catalog (setlist buttons)
+// profiles/{userId}         someone's profile picture
 //
 // - Only members of a tour can read or edit it and its days.
 // - Any member can invite people (and cancel invites); only the owner can remove people or delete the tour.
@@ -235,6 +236,22 @@ service cloud.firestore {
         && ((signedIn() && resource.data.ownerUid == uid()) || isAdmin()
           || (isReader() && changed().hasOnly(['title', 'updatedAt'])));
       allow delete: if isReader() || isAdmin();
+    }
+
+    // Profile pictures: one small JPEG (as text) per person, readable by memberUids (that person +
+    // everyone on their tours, kept current by their own device). Only they can change it.
+    match /profiles/{userId} {
+      function isSelf() { return signedIn() && request.auth.uid == userId; }
+      function validProfile(d) {
+        return d.keys().hasOnly(['photo', 'memberUids', 'updatedAt'])
+          && d.photo is string && d.photo.size() <= 60000
+          && d.photo.matches('data:image/jpeg;base64,[A-Za-z0-9+/]+=*')
+          && d.memberUids is list && d.memberUids.size() <= 300 && userId in d.memberUids;
+      }
+
+      allow get, list: if (signedIn() && request.auth.uid in resource.data.memberUids) || isAdmin();
+      allow create, update: if isSelf() && validProfile(request.resource.data);
+      allow delete: if isSelf() || isAdmin();
     }
 
     match /{document=**} {

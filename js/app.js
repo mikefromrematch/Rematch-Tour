@@ -210,7 +210,8 @@
     const a = document.getElementById('nav-account');
     if (!a) return;
     const on = window.Cloud && Cloud.state === 'signed-in';
-    a.textContent = on ? 'Account' : 'Sign in';
+    if (on) { a.innerHTML = Profiles.avatar(Cloud.user.uid, Cloud.user.name || Cloud.user.email, 'avatar-nav'); a.setAttribute('aria-label', 'Account'); }
+    else { a.textContent = 'Sign in'; a.removeAttribute('aria-label'); }
     a.hidden = !window.Cloud || Cloud.state === 'off';
     a.classList.toggle('is-signed-in', !!on);
   }
@@ -955,6 +956,12 @@
       if (file) scanReceipt(file);
       return;
     }
+    if (t.dataset.act === 'photo-pick') {
+      const file = t.files && t.files[0];
+      t.value = '';
+      if (file) Profiles.pick(file);
+      return;
+    }
     if (t.dataset.act === 'adv-to') { ctx.advTo = +t.value; renderAdvMail(); return; }
     if (t.dataset.act === 'flyer') {
       const file = t.files && t.files[0];
@@ -1307,6 +1314,9 @@
       case 'verify-check':
         Cloud.refreshVerified().then((ok) => { U.toast(ok ? 'Email verified' : 'Not verified yet: click the link in the email first'); route(); });
         break;
+      case 'photo-save': Profiles.save(); break;
+      case 'photo-cancel': Profiles.cancel(); break;
+      case 'photo-remove': if (confirm('Remove your photo?')) Profiles.remove(); break;
       case 'sign-out':
         if (confirm('Sign out? Tours in your account will be removed from this device (they stay in your account). Tours only on this device stay here.')) {
           Cloud.signOut().then(() => { U.toast('Signed out'); location.hash = '#/'; route(); });

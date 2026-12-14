@@ -618,7 +618,7 @@
       <div class="member-list">
         ${members.map(([uid, m]) => `
         <div class="member">
-          <div class="avatar">${e((m.name || m.email || '?').trim()[0].toUpperCase())}</div>
+          ${Profiles.avatar(uid, m.name || m.email)}
           <div class="member-main"><strong>${e(m.name || m.email)}</strong>${uid === me ? ' <span class="muted small">(you)</span>' : ''}<div class="small muted">${e(m.email)}</div></div>
           <span class="badge ${m.role === 'owner' ? 'badge-show' : 'badge-off'}">${m.role === 'owner' ? 'Owner' : 'Editor'}</span>
           ${owner && uid !== me ? `<button class="x" data-act="remove-member" data-uid="${e(uid)}" title="Remove">×</button>` : ''}
@@ -672,10 +672,11 @@
       return `<section class="hero"><h1 class="hero-title-static">Account</h1></section>
       <section class="card">
         <div class="acct-head">
-          <div class="avatar avatar-lg">${e((u.name || u.email)[0].toUpperCase())}</div>
+          ${Profiles.avatar(u.uid, u.name || u.email, 'avatar-xl')}
           <div><strong>${e(u.name)}</strong><div class="muted">${e(u.email)}</div>
             <div class="small muted">Signed in with ${u.provider === 'google.com' ? 'Google' : 'email'}</div></div>
         </div>
+        <div id="photo-box">${Profiles.box()}</div>
         <div class="live-status small" id="cloud-status">${syncLine()}</div>
         ${!u.verified && u.provider !== 'google.com' ? `
         <div class="verify-box">
