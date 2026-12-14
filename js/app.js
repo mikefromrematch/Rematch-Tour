@@ -927,6 +927,26 @@
     }
   });
 
+  // The page can redraw while a file picker or the camera is open (a bandmate's change arrives).
+  // The file then lands on an input that's no longer on the page, so put it back long enough
+  // for its change event to reach the handlers.
+  const watched = new WeakSet();
+  let openPicker = null;               // keeps the input alive while its picker is open
+  app.addEventListener('click', (ev) => {
+    const t = ev.target;
+    if (!t.matches || !t.matches('input[type=file]')) return;
+    openPicker = { input: t, hash: location.hash };
+    if (watched.has(t)) return;
+    watched.add(t);
+    t.addEventListener('change', () => {
+      if (t.isConnected || !openPicker || openPicker.input !== t || openPicker.hash !== location.hash) return;
+      t.hidden = true;
+      app.append(t);
+      t.dispatchEvent(new Event('change', { bubbles: true }));
+      t.remove();
+    });
+  });
+
   app.addEventListener('change', (ev) => {
     const t = ev.target;
     if (t.matches && t.matches('[data-sl-break]')) { slSaveLabel(t); return; }
