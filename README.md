@@ -30,6 +30,7 @@ It's a static web app with no build step and no account. It works on phones and 
 - **Expenses.** Log expenses as the day goes. The Expenses tab totals them by category and by who paid, and exports a CSV.
 - **Day sheets.** Print one clean black-and-white sheet per show, or print every sheet for the tour at once. Expenses can be included or left off.
 - **Tour book.** On the Dates page: a cover, every date at a glance, contacts, lodging and the day sheets in one booklet to print or save as a PDF. Tick what goes in and pick the dates. Settlement and expenses are never included.
+- **Rider.** Set up the band rider once on the Docs page (from a PDF, a photo or by typing). Every show gets it with the date, venue and times filled in, and can be changed for one night. Print it, save it as a PDF or add it to the advance email.
 - **Live share link.** Tap **Share tour** to create a link for the band, crew, family, whoever. They get a read-only view of the dates, times, venues, directions and weather, and it updates as soon as you change something. You choose whether the setlist, contacts, notes, lodging, hotel confirmation numbers and expenses are included. **Stop sharing** turns the link off.
 - **Accounts and band access.** Sign in with Google or email (email only in the desktop app). Your tours are stored in your account and sync to every device you sign in on. That includes offline edits, which upload when you're back online. On **Tours → Band & Crew**, invite bandmates by email as editors. They join automatically when they sign in with that email. People from your other tours are listed there too, so you can add them with one tap. Anyone on the tour can invite people; only the owner can remove people or delete the tour.
 - **Admin account.** mike@rematchtheband.com (once its email is verified) can see and edit every tour in the app from **Tours → All tours (admin)**, including tours made by other accounts. To change the admin, edit `ADMIN_EMAILS` in `js/firebase-config.js` and `isAdmin()` in `firestore.rules`, then publish the rules.
@@ -114,6 +115,7 @@ js/firebase-config.js  Firebase project settings
 js/maps.js          maps, address lookup, routing, direction links
 js/daysheet.js      running order and printable day sheet
 js/tourbook.js      the tour book
+js/rider.js         the band rider and each show's copy
 js/views.js         screens
 js/app.js           routing and event handling
 sw.js               offline caching

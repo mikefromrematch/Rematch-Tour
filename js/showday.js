@@ -45,7 +45,8 @@
     return withEmail.sort((a, b) => rank(a) - rank(b));
   }
 
-  function advanceEmail(day, to) {
+  // opts.rider: put the show's rider in the message, in place of the link to the rider file.
+  function advanceEmail(day, to, opts = {}) {
     const s = Store.settings();
     const band = s.bandName || 'the band';
     const v = day.venue;
@@ -64,7 +65,8 @@
     const others = day.sets.filter((x) => !x.us && x.band);
     if (others.length) lines.push(`• Bill: ${[...day.sets].sort((a, b) => U.timeKey(a.start) - U.timeKey(b.start)).map((x) => `${x.band}${x.start ? ' ' + U.fmtTime(x.start) : ''}`).join(', ')}`);
     add('Curfew', U.fmtTime(t.curfew), 'Is there a curfew?');
-    const docs = window.Docs ? Docs.venueLinks() : [];
+    const rider = opts.rider && window.Rider ? Rider.text(day) : '';
+    const docs = (window.Docs ? Docs.venueLinks() : []).filter((x) => !(rider && x.kind === 'rider'));
     const techLinked = docs.some((x) => x.kind === 'stageplot' || x.kind === 'inputlist');
     day.checklist.filter((c) => !c.done).forEach((c) => {
       const def = DEFAULT_CHECKLIST.find((d) => d[0] === c.key);
@@ -86,6 +88,10 @@
       docs.length ? '' : null,
       docs.length ? `Our ${docs.map((x) => x.title.toLowerCase()).join(', ').replace(/, ([^,]*)$/, ' and $1')}:` : null,
       ...docs.map((x) => `• ${x.title}: ${x.url}`),
+      rider ? '' : null,
+      rider ? 'Our rider:' : null,
+      rider ? '' : null,
+      rider || null,
       '',
       'Thanks — looking forward to it!',
       band,

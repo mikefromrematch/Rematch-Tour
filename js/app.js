@@ -88,7 +88,7 @@
       id = parts[1];
     }
     const inViewer = !!Live.viewing;
-    if (inViewer && (view === 'expenses' || view === 'tours' || view === 'account' || view === 'admin' || view === 'docs' || view === 'doc' || view === 'songs' || view === 'setlists' || view === 'setlist' || view === 'print-book')) view = 'overview';
+    if (inViewer && (view === 'expenses' || view === 'tours' || view === 'account' || view === 'admin' || view === 'docs' || view === 'doc' || view === 'songs' || view === 'setlists' || view === 'setlist' || view === 'rider' || view === 'print-book')) view = 'overview';
     document.body.classList.toggle('public-doc', view === 'doc');
     if (view !== 'docs' && view !== 'doc') Docs.closeModal();
     if (view !== 'admin' && ctx.adminUnsub) { ctx.adminUnsub(); ctx.adminUnsub = null; ctx.adminList = null; }
@@ -102,7 +102,7 @@
     ctx.day = null;
     ctx.saved = null;
     setNavLinks();
-    document.body.classList.toggle('print-mode', view.startsWith('print') || view === 'setlist');
+    document.body.classList.toggle('print-mode', view.startsWith('print') || view === 'setlist' || view === 'rider');
     navActive(view === 'day' ? 'overview' : view === 'setlists' ? 'songs' : view);
 
     if (inViewer && !Store.isShared()) {
@@ -130,7 +130,7 @@
       drawVenueMemory();
       renderSlPanel();
       if (ctx.advance && ctx.advance.dayId !== d.id) ctx.advance = null;
-      if (ctx.toolsDay !== d.id) { ctx.advMailOpen = false; ctx.guestMailOpen = false; ctx.toolsDay = d.id; }
+      if (ctx.toolsDay !== d.id) { ctx.advMailOpen = false; ctx.advRider = false; ctx.guestMailOpen = false; ctx.toolsDay = d.id; }
       if (!inViewer && ctx.advance) renderAdvance();
       mountDayMap(d);
       mountWeather(d);
@@ -163,6 +163,12 @@
       if (!d) { location.replace(Views.link('/')); return; }
       ctx.day = d;
       app.innerHTML = Views.setlistPrint(d);
+    } else if (view === 'rider') {
+      const d = Store.day(id);
+      if (!d) { location.replace(Views.link('/')); return; }
+      if (window.Cloud && Cloud.state !== 'off') Cloud.boot();
+      Rider.start();
+      app.innerHTML = Rider.print(d) || Rider.waiting(d);
     } else if (view === 'print-book') {
       if (!Store.days().length) { location.replace('#/'); return; }
       app.innerHTML = TourBook.screen();
@@ -411,8 +417,19 @@
 
   function renderAdvMail() {
     const host = document.getElementById('advmail-host');
-    if (host) host.innerHTML = ctx.advMailOpen && ctx.day ? Views.advanceMailPanel(ctx.day, ctx.advTo || 0) : '';
+    if (host) host.innerHTML = ctx.advMailOpen && ctx.day ? Views.advanceMailPanel(ctx.day, ctx.advTo || 0, ctx.advRider) : '';
+    const body = document.getElementById('advmail-body');
+    ctx.advText = body ? body.value : '';
     if (ctx.advMailOpen && host) host.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  }
+  // Putting the rider in (or taking it out) rewrites the message, so ask if it's been edited.
+  function setAdvRider(on) {
+    const body = document.getElementById('advmail-body');
+    if (body && body.value !== ctx.advText && !confirm('This rewrites the message, so your changes to it will be lost. Go ahead?')) return false;
+    ctx.advRider = on;
+    ctx.advMailOpen = true;
+    renderAdvMail();
+    return true;
   }
   function renderGuestMail() {
     const host = document.getElementById('guestmail-host');
@@ -1076,6 +1093,7 @@
       if (file) Profiles.pick(file);
       return;
     }
+    if (t.dataset.act === 'adv-rider') { if (!setAdvRider(t.checked)) t.checked = !t.checked; return; }
     if (t.dataset.act === 'adv-to') { ctx.advTo = +t.value; renderAdvMail(); return; }
     if (t.dataset.act === 'flyer') {
       const file = t.files && t.files[0];
@@ -1328,6 +1346,7 @@
         Store.save(true); rerenderSection('checklist'); refreshChecklistBadge();
         break;
       case 'adv-email': ctx.advTo = 0; ctx.advMailOpen = true; renderAdvMail(); break;
+      case 'rider-email': setAdvRider(true); break;
       case 'adv-mail-close': ctx.advMailOpen = false; renderAdvMail(); break;
       case 'adv-mail-open': {
         const subj = (document.getElementById('advmail-subject') || {}).value || '';

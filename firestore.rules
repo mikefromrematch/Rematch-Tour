@@ -10,6 +10,7 @@ rules_version = '2';
 // bandDocs/{docId}/chunks/* the file, in pieces (Bytes)
 // publicDocs/{publicId}     venue link lookup: publicId -> docId
 // bandSongs/{songId}        one song in the band's catalog (setlist buttons)
+// bandRider/{riderId}       the band's rider
 // bandSetlists/{setId}      one saved setlist
 // profiles/{userId}         someone's profile picture
 //
@@ -237,6 +238,30 @@ service cloud.firestore {
         && request.resource.data.ownerUid == resource.data.ownerUid
         && ((signedIn() && resource.data.ownerUid == uid()) || isAdmin()
           || (isReader() && changed().hasOnly(['title', 'updatedAt'])));
+      allow delete: if isReader() || isAdmin();
+    }
+
+    // The band rider: sections as JSON. Shared like bandSongs: memberUids = the person who set it up
+    // + everyone on their tours. Any reader can edit or delete it.
+    match /bandRider/{riderId} {
+      function uid() { return request.auth.uid; }
+      function isReader() { return signedIn() && uid() in resource.data.memberUids; }
+      function changed() { return request.resource.data.diff(resource.data).affectedKeys(); }
+      function validRider(d) {
+        return d.keys().hasOnly(['data', 'ownerUid', 'memberUids', 'createdAt', 'updatedAt'])
+          && d.data is string && d.data.size() > 0 && d.data.size() <= 40000
+          && d.ownerUid is string
+          && d.memberUids is list && d.memberUids.size() <= 300 && d.ownerUid in d.memberUids;
+      }
+
+      allow get, list: if isReader() || isAdmin();
+      allow create: if signedIn()
+        && validRider(request.resource.data)
+        && request.resource.data.ownerUid == uid();
+      allow update: if validRider(request.resource.data)
+        && request.resource.data.ownerUid == resource.data.ownerUid
+        && ((signedIn() && resource.data.ownerUid == uid()) || isAdmin()
+          || (isReader() && changed().hasOnly(['data', 'updatedAt'])));
       allow delete: if isReader() || isAdmin();
     }
 

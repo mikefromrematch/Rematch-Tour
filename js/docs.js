@@ -471,7 +471,7 @@
     });
     state.docs.filter((d) => !SLOTS.some((s) => s.kind === d.kind)).sort((a, b) => a.title.localeCompare(b.title))
       .forEach((d) => cards.push(cardHTML(slot('other'), d)));
-    return head + `<div id="doc-uploads">${uploadsHTML()}</div>
+    return head + Rider.bandCard() + `<div id="doc-uploads">${uploadsHTML()}</div>
       <div class="doc-grid">${cards.join('')}</div>
       <section class="card doc-add">
         <div class="card-h"><h2>Other docs</h2></div>

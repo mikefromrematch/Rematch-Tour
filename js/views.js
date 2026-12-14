@@ -201,7 +201,7 @@
     if (!day.checklist.length) {
       return `<p class="muted small">Track what's confirmed with the venue before the show, then send an advance email that asks about everything still open.</p>
         <div class="btn-row"><button class="btn btn-sm btn-primary" data-act="cl-default">Use standard checklist</button>
-        <button class="btn btn-sm" data-act="cl-add">+ Add item</button></div>`;
+        <button class="btn btn-sm" data-act="cl-add">+ Add item</button></div><div id="advmail-host"></div>`;
     }
     const p = ShowDay.checklistProgress(day);
     return `
@@ -221,15 +221,16 @@
       <div id="advmail-host"></div>`;
   }
 
-  function advanceMailPanel(day, toIdx) {
+  function advanceMailPanel(day, toIdx, rider) {
     const recips = ShowDay.advanceRecipients(day);
     const to = recips[toIdx || 0];
-    const m = ShowDay.advanceEmail(day, to);
+    const m = ShowDay.advanceEmail(day, to, { rider });
     return `<div class="mail-panel">
       <div class="grid2">
         <label class="fld"><span>To</span>${recips.length ? `<select data-act="adv-to">${recips.map((c, i) => `<option value="${i}" ${i === (toIdx || 0) ? 'selected' : ''}>${e(c.name || c.email)}${c.role ? ` (${e(c.role)})` : ''} — ${e(c.email)}</option>`).join('')}</select>` : '<input value="" placeholder="Add a contact with an email above" disabled>'}</label>
         <label class="fld"><span>Subject</span><input id="advmail-subject" value="${e(m.subject)}"></label>
       </div>
+      ${Rider.of(day) ? `<label class="chk"><input type="checkbox" data-act="adv-rider" ${rider ? 'checked' : ''}> Include the rider</label>` : ''}
       <label class="fld"><span>Message</span><textarea id="advmail-body" rows="14">${e(m.body)}</textarea></label>
       <div class="btn-row">
         ${to ? `<button class="btn btn-sm btn-primary" data-act="adv-mail-open" data-to="${e(to.email)}">Open in Mail</button>` : ''}
@@ -432,6 +433,7 @@
         ${isShow ? card('Set Times', 'sets', setsSection(d)) : ''}
         ${isShow ? card('Setlist', 'setlist', setlistSection(d), `<span class="sl-head">${setlistCount(d)}<a class="btn btn-sm" href="#/setlist/${d.id}">Print</a></span>`) : ''}
         ${isShow ? card('Advance', 'checklist', checklistSection(d), d.checklist.length ? `<span class="small muted">${ShowDay.checklistProgress(d).done}/${d.checklist.length}</span>` : '') : ''}
+        ${isShow ? card('Rider', 'rider', Rider.section(d)) : ''}
         ${card('Day of Show Contacts', 'contacts', contactsSection(d))}
         ${isShow ? card('Guest List', 'guests', guestsSection(d)) : ''}
         ${card('Expenses', 'expenses', expensesSection(d))}

@@ -440,7 +440,7 @@ body.viewer:not(.viewer-in) #nav-account { display: none; }
   .grid4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .grid3 { grid-template-columns: 1fr 1fr; }
   .grid3 > :first-child { grid-column: 1 / -1; }
-  .lrow-set { grid-template-columns: 1fr 1fr auto 36px; }
+  .lrow-set { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto 36px; }
   .lrow-set > :first-child { grid-column: 1 / -1; }
   .lrow-exp { grid-template-columns: 1fr 1fr 36px; grid-template-areas: "time amt x" "cat cat cat" "desc desc desc" "paid paid paid"; }
   .exp-add { grid-template-columns: 1fr 1fr; grid-template-areas: "time amt" "cat cat" "desc desc" "paid paid" "btn btn"; }
@@ -578,3 +578,15 @@ body.public-doc .brand { pointer-events: none; }
 .sl-copy .small { width: 100%; }
 .toast button { margin-left: 10px; background: transparent; border: 0; color: var(--accent); font: inherit; font-weight: 700; text-transform: uppercase; cursor: pointer; }
 .toast.show.has-action { pointer-events: auto; }
+
+/* Rider */
+.rd-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.rd-top .btn-row { margin: 0; }
+.rd-head { margin: 10px 0; font-weight: 600; }
+.rd-prev { display: grid; gap: 10px; margin-bottom: 12px; }
+.rd-prev h3 { font-size: 13px; color: var(--muted); }
+.rd-prev ul { margin: 2px 0 0; padding: 0; list-style: none; overflow-wrap: anywhere; }
+.rd-edit-s { padding: 10px 0; border-top: 1px solid var(--line); }
+.rd-edit-h { display: flex; gap: 6px; margin-bottom: 6px; }
+.rd-edit-h input { flex: 1; min-width: 0; font-weight: 600; }
+.rd-edit textarea { width: 100%; }

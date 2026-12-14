@@ -44,6 +44,24 @@
   .ds-grid { grid-template-columns: 1fr; }
 }
 
+/* Rider, like the band's own PDF */
+.rd-sheet {
+  width: 100%; max-width: 8.5in; background: #fff; color: #333;
+  padding: 0.6in 0.95in; border-radius: 4px; box-shadow: 0 10px 40px rgba(0,0,0,.6);
+  font: 10.5pt/1.55 'Source Code Pro', ui-monospace, Menlo, Consolas, monospace; overflow-wrap: anywhere;
+}
+.rd-logo { display: block; width: 3.1in; max-width: 80%; height: auto; }
+.rd-sheet hr { border: 0; border-top: 4px solid #444; margin: 12px 0 16px; }
+.rd-sheet h2 { font-family: var(--head); font-weight: 400; font-size: 15pt; text-transform: none; letter-spacing: 0; color: #333; margin: 0 0 4px; }
+.rd-sheet section { margin-top: 18px; break-inside: avoid; }
+.rd-sheet ul { margin: 0; padding-left: 0.45in; }
+.rd-sheet li { padding-left: 4px; }
+.rd-sheet a { color: #1a56c4; }
+.rd-show strong { font-size: 12pt; }
+.rd-contact { text-align: center; }
+.rd-contact h2 { font: 700 22pt 'Source Code Pro', ui-monospace, monospace; }
+@media (max-width: 640px) { .rd-sheet { padding: 24px 18px; } .rd-sheet ul { padding-left: 22px; } }
+
 /* Tour book */
 .tb-bar { position: static; }
 .tb-tools { width: 100%; display: flex; flex-direction: column; gap: 10px; }
@@ -116,6 +134,7 @@
   .tb-cover { padding: 2in 0 0; }
   .tb-page:last-child { page-break-after: auto; break-after: auto; }
   .daysheet:last-child { page-break-after: auto; break-after: auto; }
+  .rd-sheet { max-width: none; width: auto; padding: 0.1in 0.45in; box-shadow: none; border-radius: 0; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   .sl-sheet { max-width: none; width: auto; padding: 0; box-shadow: none; border-radius: 0; }
   .ds-head { flex-direction: row; }
   .ds-grid { grid-template-columns: 1.15fr 1fr; }
