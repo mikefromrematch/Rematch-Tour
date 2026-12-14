@@ -60,7 +60,14 @@
 .rd-show strong { font-size: 12pt; }
 .rd-contact { text-align: center; }
 .rd-contact h2 { font: 700 22pt 'Source Code Pro', ui-monospace, monospace; }
-@media (max-width: 640px) { .rd-sheet { padding: 24px 18px; } .rd-sheet ul { padding-left: 22px; } }
+.il-sheet .il-table { font: 10pt/1.4 var(--body); margin-top: 8px; }
+.il-sheet .il-table .il-ch { width: 2.4em; }
+.il-sheet .il-foot { font: 10pt/1.45 var(--body); }
+.il-sheet .il-table th { color: #555; font-size: 8.5pt; border-bottom: 2px solid #444; }
+.il-sheet .il-table td { border-bottom: 1px solid #ccc; }
+.il-sheet .il-table tr { break-inside: avoid; }
+.il-sheet .il-table .il-name { font-weight: 600; }
+@media (max-width: 640px) { .rd-sheet { padding: 24px 18px; } .rd-sheet ul { padding-left: 22px; } .il-sheet .il-table, .il-sheet .il-foot { font-size: 9pt; } }
 
 /* Tour book */
 .tb-bar { position: static; }

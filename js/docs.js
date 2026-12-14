@@ -1,7 +1,7 @@
 /* Band Docs: rider, stage plot, input list, W-9 and any other files the band hands out.
  *
  * Files live in Firestore (Cloud Storage isn't on the free plan), split into chunks:
- *   bandDocs/{id}                     kind, title, file {name, mime, size, chunks, ver, enc?}, ownerUid,
+ *   bandDocs/{id}                     kind, title, file {name, mime, size, chunks, ver, enc?}, content, ownerUid,
  *                                     memberUids (who can read), publicId, updatedAt, updatedBy
  *   bandDocs/{id}/chunks/{ver}_{i}    { data: Bytes }
  *   publicDocs/{publicId}             { docId, by } lookup for venue links (get only, never list)
@@ -10,13 +10,17 @@
  * them, so nobody ever opens a half-uploaded file. Docs are shared with everyone on any of the
  * uploader's tours: the uploader's device keeps memberUids up to date.
  *
+ * `content` (rider and input list only) is the version edited in the app, as JSON with `at` (ms) and
+ * `by`. Venue links open it if it's there, else the file. The input list's lives here (InputList);
+ * the rider's is a copy of the newest bandRider, so signed-out venues can read it (syncRider).
+ *
  * The W-9 is encrypted in the browser before upload (PBKDF2-SHA256 → AES-GCM-256). Only the
  * ciphertext and {salt, iv, iter} are stored; the password and key never leave the device. */
 (function () {
   const SLOTS = [
-    { kind: 'rider', title: 'Rider', icon: '📄', venue: true },
+    { kind: 'rider', title: 'Rider', icon: '📄', venue: true, edit: true },
     { kind: 'stageplot', title: 'Stage plot', icon: '🎛', venue: true },
-    { kind: 'inputlist', title: 'Input list', icon: '🎚', venue: true },
+    { kind: 'inputlist', title: 'Input list', icon: '🎚', venue: true, edit: true },
     { kind: 'w9', title: 'W-9', icon: '🔒', secret: true },
   ];
   const slot = (kind) => SLOTS.find((s) => s.kind === kind) || { kind: 'other', title: 'Other', icon: '📎' };
@@ -32,6 +36,8 @@
     pub: null,                         // public page: {pid, status, doc, error}
   };
   const plain = new Map();             // docId -> {ver, blob}: opened files (not the W-9) for this session
+  const tried = new Map();             // syncRider: docId -> at, so a refused write isn't repeated for ever
+  let hadRider = false;                // is there a band rider, as last drawn?
   const emit = () => window.dispatchEvent(new CustomEvent('docs'));
 
   /* ---------- Helpers ---------- */
@@ -100,6 +106,7 @@
         state.loaded = true;
         state.error = null;
         syncMembers();
+        syncRider();
         emit();
       },
       (err) => { state.error = Cloud.friendly(err); state.loaded = true; emit(); },
@@ -109,6 +116,8 @@
     if (state.unsub) state.unsub();
     Object.assign(state, { uid: null, unsub: null, docs: [], loaded: false, error: null });
     plain.clear();
+    tried.clear();
+    hadRider = false;
   }
 
   // Keep "who can read" on my docs in step with my tours.
@@ -122,6 +131,30 @@
     });
   }
 
+  const parse = (d) => { try { return JSON.parse(d.content) || {}; } catch (x) { return {}; } };
+  const myName = () => { const u = Cloud.user; return u.name || String(u.email || '').split('@')[0]; }; // never the email: venue links can read this
+  const updated = (c) => (c.at && Number.isFinite(c.at) ? `Updated ${e(fmtWhen(c.at))}${c.by ? ` by ${e(c.by)}` : ''}` : 'Updated just now');
+  // The record a box edits: the newest one of its kind.
+  const byNew = (a, b) => b.updatedMs - a.updatedMs;
+  const first = (kind) => state.docs.filter((d) => d.kind === kind).sort(byNew)[0] || null;
+  const edited = (d, kind) => (kind === 'rider' ? !!Rider.published() : !!(d && d.content));
+
+  // Rider records follow the band rider, whoever saved it and with whichever version of the app.
+  // Only ever with something newer, so two devices can't keep undoing each other.
+  function syncRider() {
+    const r = Rider.published();
+    if (!r || !state.unsub) return;
+    state.docs.filter((d) => d.kind === 'rider').forEach((d) => {
+      if ((Number(parse(d).at) || 0) >= r.at || tried.get(d.id) === r.at) return;
+      tried.set(d.id, r.at);
+      fs().updateDoc(docRef(d.id), { content: r.content }).catch((x) => console.warn('rider link', x));
+    });
+  }
+  window.addEventListener('rider', () => {
+    syncRider();
+    if (hadRider !== !!Rider.published()) { hadRider = !hadRider; emit(); }   // the box gains its venue link
+  });
+
   window.addEventListener('cloud', (ev) => {
     const t = ev.detail.type;
     if (t === 'auth') { start(); emit(); }
@@ -132,6 +165,33 @@
   function progress() {
     const el = document.getElementById('doc-uploads');
     if (el) el.innerHTML = uploadsHTML();
+  }
+
+  function record(kind, title) {
+    const now = fs().serverTimestamp();
+    return {
+      kind, title: title || slot(kind).title, ownerUid: Cloud.user.uid, memberUids: Cloud.bandUids(), file: null, publicId: null,
+      createdAt: now, updatedAt: now, updatedBy: { uid: Cloud.user.uid, name: myName() },
+    };
+  }
+  const newRef = () => fs().doc(fs().collection(db(), 'bandDocs'));
+
+  // The edited version. updatedAt stays the file's: the content has its own `at`.
+  const saveContent = (d, kind, content) => (d ? fs().updateDoc(docRef(d.id), { content })
+    : fs().setDoc(newRef(), Object.assign(record(kind), { content })));
+  async function removeContent(d) {
+    const b = fs().writeBatch(db());
+    const off = d.publicId && !d.file;   // nothing left for the link to open
+    b.update(docRef(d.id), Object.assign({ content: fs().deleteField() }, off ? { publicId: null } : {}));
+    if (off) b.delete(fs().doc(db(), 'publicDocs', d.publicId));
+    await b.commit();
+  }
+  // Just the uploaded file; the edited version and the link stay.
+  async function removeFile(d) {
+    const old = d.file;
+    await fs().updateDoc(docRef(d.id), { file: null });
+    plain.delete(d.id);
+    for (let i = 0; i < old.chunks; i++) fs().deleteDoc(fs().doc(docRef(d.id), 'chunks', `${old.ver}_${i}`)).catch(() => {});
   }
 
   async function upload({ kind, docId, file, title, password }) {
@@ -150,17 +210,14 @@
       const ver = rid(10);
       const n = Math.max(1, Math.ceil(bytes.length / CHUNK));
       job.total = n + 1; progress();
-      const by = { uid: u.uid, name: u.name || String(u.email || '').split('@')[0] }; // never the email: venue links can read this
+      const by = { uid: u.uid, name: myName() };
       let d = docId && state.docs.find((x) => x.id === docId);
       let ref;
       if (d) ref = docRef(d.id);
       else {
         // A new slot: create the (empty) record first so the rules can check who may add chunks.
-        ref = fs().doc(fs().collection(db(), 'bandDocs'));
-        await fs().setDoc(ref, {
-          kind, title: title || slot(kind).title, ownerUid: u.uid, memberUids: Cloud.bandUids(), file: null, publicId: null,
-          createdAt: serverTimestamp(), updatedAt: serverTimestamp(), updatedBy: by,
-        });
+        ref = newRef();
+        await fs().setDoc(ref, record(kind, title));
       }
       await Promise.all(Array.from({ length: n }, (_, i) =>
         fs().setDoc(fs().doc(ref, 'chunks', `${ver}_${i}`), { data: Bytes.fromUint8Array(bytes.subarray(i * CHUNK, (i + 1) * CHUNK)) })
@@ -194,9 +251,19 @@
     plain.delete(d.id);
   }
 
-  async function setPublic(d, on) {
+  // d is null for an edited rider with no record yet: turning its link on makes one.
+  async function setPublic(d, on, kind) {
     const { writeBatch, doc, serverTimestamp } = fs();
     const b = writeBatch(db());
+    if (!d) {
+      const r = kind === 'rider' && Rider.published();
+      if (!on || !r) return;
+      const ref = newRef(), pid = rid(22);
+      b.set(ref, Object.assign(record(kind), { content: r.content, publicId: pid }));
+      b.set(doc(db(), 'publicDocs', pid), { docId: ref.id, by: Cloud.user.uid, createdAt: serverTimestamp() });
+      await b.commit();
+      return;
+    }
     if (d.publicId) b.delete(doc(db(), 'publicDocs', d.publicId));
     if (on) {
       const pid = rid(22);
@@ -208,10 +275,10 @@
 
   const publicLink = (d) => (d.publicId ? Share.base() + '#/doc/' + d.publicId : null);
 
-  // Venue links that are on (for the advance email): newest file of each venue slot.
+  // Venue links that are on (for the advance email): newest of each venue slot.
   function venueLinks() {
     return SLOTS.filter((s) => s.venue).map((s) => {
-      const d = state.docs.filter((x) => x.kind === s.kind && x.file && x.publicId).sort((a, b) => b.updatedMs - a.updatedMs)[0];
+      const d = state.docs.filter((x) => x.kind === s.kind && (x.file || x.content) && x.publicId).sort((a, b) => b.updatedMs - a.updatedMs)[0];
       return d ? { kind: s.kind, title: s.title, url: publicLink(d) } : null;
     }).filter(Boolean);
   }
@@ -243,6 +310,9 @@
     if (!f.enc) plain.set(d.id, { ver: f.ver, blob });
     return blob;
   }
+
+  // An uploaded file, for the AI readers.
+  const asFile = async (d) => new File([await load(d)], d.file.name, { type: d.file.mime });
 
   function saveBlob(blob, name) {
     const a = document.createElement('a');
@@ -374,6 +444,11 @@
       const errEl = document.getElementById('doc-pw-err');
       if (errEl) errEl.textContent = 'Unlocking…';
       act(modal.d, modal.after || 'open', pw);
+    } else if (f.dataset.m === 'rename') {
+      const title = f.elements.title.value.trim(), d = modal.d;
+      if (!title) { document.getElementById('doc-up-err').textContent = 'Give it a name.'; return; }
+      closeModal();
+      if (title !== d.title) fs().updateDoc(docRef(d.id), { title }).then(() => U.toast('Renamed')).catch((err) => U.toast(friendly(err)));
     } else if (f.dataset.m === 'upload') {
       const p = modal.pending;
       const data = Object.fromEntries(new FormData(f).entries());
@@ -406,6 +481,16 @@
       </form>`);
   }
 
+  function renameModal(d) {
+    showModal(`${modalHead(`Rename ${d.title}`)}
+      <form data-m="rename" class="auth-form">
+        <label class="fld"><span>Name</span><input name="title" value="${e(d.title)}" maxlength="80"></label>
+        <div class="auth-error small" id="doc-up-err"></div>
+        <button class="btn btn-primary" type="submit">Save</button>
+      </form>`);
+    modal.d = d;
+  }
+
   function doUpload(p) {
     upload(p).then(() => U.toast(p.docId ? 'Replaced' : 'Uploaded')).catch((err) => U.toast(friendly(err)));
   }
@@ -416,37 +501,49 @@
       <div class="bar"><span style="width:${Math.round(j.done / j.total * 100)}%"></span></div></div>`).join('');
   }
 
-  function cardHTML(s, d) {
+  // extra: a second record of the same kind (two people uploaded one). It's only a file and its link.
+  function cardHTML(s, d, extra) {
     const f = d && d.file;
+    const id = d ? e(d.id) : '';
     const owner = d && d.ownerUid === state.uid; // rules: only the uploader deletes (not even admin)
-    const fileInput = (label, primary) => `<label class="btn btn-sm ${primary ? 'btn-primary' : ''}">${label}<input type="file" accept="application/pdf,image/*" hidden
-      data-doc-file data-kind="${s.kind}" data-id="${d ? e(d.id) : ''}" data-title="${e(d ? d.title : s.title)}"></label>`;
+    const fileInput = (label, cls = '') => `<label class="btn btn-sm ${cls}">${label}<input type="file" accept="application/pdf,image/*" hidden
+      data-doc-file data-kind="${s.kind}" data-id="${id}" data-title="${e(d ? d.title : s.title)}"></label>`;
     const title = d ? d.title : s.title;
+    const isEdited = s.edit && edited(d, s.kind);
+    const fileHTML = () => `<div class="small muted doc-file">${s.edit ? 'Uploaded file: ' : ''}${e(f.name)} · ${fmtSize(f.size)}</div>
+        <div class="small muted">${s.edit ? 'Uploaded' : 'Updated'} ${e(fmtWhen(d.updatedMs))}${d.updatedBy && d.updatedBy.name ? ` by ${e(d.updatedBy.name)}` : ''}</div>
+        <div class="btn-row">
+          <button class="btn btn-sm ${s.edit ? '' : 'btn-primary'}" data-doc="open" data-id="${id}">${f.enc ? '🔒 Open' : 'Open'}</button>
+          <button class="btn btn-sm" data-doc="download" data-id="${id}">Download</button>
+          ${canShareFiles() ? `<button class="btn btn-sm" data-doc="share" data-id="${id}">Share…</button>` : ''}
+          ${s.edit || s.secret ? '' : `<button class="btn btn-sm" data-doc="rename" data-id="${id}">Rename</button>`}
+          ${fileInput('Replace')}
+          ${owner ? `<button class="btn btn-sm btn-danger" data-doc="delete" data-id="${id}">Delete</button>` : ''}
+        </div>`;
+    const linkHTML = () => {
+      const link = d && publicLink(d);
+      return `<div class="doc-link">
+          <label class="chk"><input type="checkbox" data-doc-public data-kind="${s.kind}" data-id="${id}" ${link ? 'checked' : ''}> Venue link <span class="muted small">(opens without signing in)</span></label>
+          ${link ? `<div class="link-row"><input readonly value="${e(link)}" id="doc-link-${id}" aria-label="Venue link">
+            <button class="btn btn-sm" data-doc="copy-link" data-id="${id}">Copy</button>
+            ${navigator.share ? `<button class="btn btn-sm" data-doc="share-link" data-id="${id}">Share…</button>` : ''}</div>
+            ${s.edit ? `<div class="small muted">Opens the ${isEdited ? 'edited version' : 'uploaded file'}.</div>` : ''}
+            ${f && f.enc ? '<div class="small warn">The link still needs the password. Send the password separately (text or call).</div>' : ''}` : ''}
+        </div>`;
+    };
     let body;
-    if (!f) {
+    if (s.edit) {
+      const top = extra ? '' : s.kind === 'rider' ? Rider.bandHost() : InputList.host(d ? d.id : 'new');
+      const file = `<div class="doc-upl">${f ? fileHTML() : `<div class="btn-row">${fileInput('Upload a finished file', 'btn-ghost')}</div>`}</div>`;
+      const link = f || isEdited ? linkHTML() : '';
+      body = top + (isEdited ? link + file : file + link);
+    } else if (f) body = fileHTML() + linkHTML();
+    else {
       body = d ? '<div class="small muted">Uploading…</div>'
         : `<div class="small muted">${s.secret ? 'Not uploaded yet. It will be password protected.' : 'Not uploaded yet.'}</div>
-           <div class="btn-row">${fileInput('Upload PDF or image', true)}</div>`;
-    } else {
-      const link = publicLink(d);
-      body = `<div class="small muted doc-file">${e(f.name)} · ${fmtSize(f.size)}</div>
-        <div class="small muted">Updated ${e(fmtWhen(d.updatedMs))}${d.updatedBy && d.updatedBy.name ? ` by ${e(d.updatedBy.name)}` : ''}</div>
-        <div class="btn-row">
-          <button class="btn btn-sm btn-primary" data-doc="open" data-id="${e(d.id)}">${f.enc ? '🔒 Open' : 'Open'}</button>
-          <button class="btn btn-sm" data-doc="download" data-id="${e(d.id)}">Download</button>
-          ${canShareFiles() ? `<button class="btn btn-sm" data-doc="share" data-id="${e(d.id)}">Share…</button>` : ''}
-          ${fileInput('Replace')}
-          ${owner ? `<button class="btn btn-sm btn-danger" data-doc="delete" data-id="${e(d.id)}">Delete</button>` : ''}
-        </div>
-        <div class="doc-link">
-          <label class="chk"><input type="checkbox" data-doc-public data-id="${e(d.id)}" ${link ? 'checked' : ''}> Venue link <span class="muted small">(opens without signing in)</span></label>
-          ${link ? `<div class="link-row"><input readonly value="${e(link)}" id="doc-link-${e(d.id)}" aria-label="Venue link">
-            <button class="btn btn-sm" data-doc="copy-link" data-id="${e(d.id)}">Copy</button>
-            ${navigator.share ? `<button class="btn btn-sm" data-doc="share-link" data-id="${e(d.id)}">Share…</button>` : ''}</div>
-            ${f.enc ? '<div class="small warn">The link still needs the password. Send the password separately (text or call).</div>' : ''}` : ''}
-        </div>`;
+           <div class="btn-row">${fileInput('Upload PDF or image', 'btn-primary')}</div>`;
     }
-    return `<section class="card doc-card ${s.secret ? 'is-secret' : ''}">
+    return `<section class="card doc-card ${s.secret ? 'is-secret' : ''} ${s.kind === 'rider' && !extra ? 'rd-band' : ''}">
       <div class="doc-head"><div class="doc-icon">${s.icon}</div><h2>${e(title)}</h2>${s.secret ? '<span class="badge badge-travel">Password</span>' : ''}</div>
       ${body}</section>`;
   }
@@ -462,16 +559,15 @@
     start();
     if (state.error) return head + `<div class="empty">${e(state.error)}</div>`;
     if (!state.loaded) return head + '<div class="empty">Loading docs…</div>';
-    const byNew = (a, b) => b.updatedMs - a.updatedMs;
     const cards = [];
     SLOTS.forEach((s) => {
       const mine = state.docs.filter((d) => d.kind === s.kind).sort(byNew);
       if (!mine.length) cards.push(cardHTML(s, null));
-      else mine.forEach((d) => cards.push(cardHTML(s, d)));
+      else mine.filter((d, i) => !i || !s.edit || d.file || d.content).forEach((d, i) => cards.push(cardHTML(s, d, i > 0)));
     });
     state.docs.filter((d) => !SLOTS.some((s) => s.kind === d.kind)).sort((a, b) => a.title.localeCompare(b.title))
       .forEach((d) => cards.push(cardHTML(slot('other'), d)));
-    return head + Rider.bandCard() + `<div id="doc-uploads">${uploadsHTML()}</div>
+    return head + `<div id="doc-uploads">${uploadsHTML()}</div>
       <div class="doc-grid">${cards.join('')}</div>
       <section class="card doc-add">
         <div class="card-h"><h2>Other docs</h2></div>
@@ -482,6 +578,13 @@
   }
 
   /* ---------- Public page (#/doc/<publicId>) ---------- */
+  // The edited version as a page, or '' if there's none to show.
+  function sheetOf(d) {
+    if (!d.content) return '';
+    if (d.kind === 'rider') { const { sections } = Rider.parse(d.content); return sections.length ? Rider.sheet(sections) : ''; }
+    const c = InputList.parse(d.content);
+    return d.kind === 'inputlist' && c.rows.length ? InputList.sheet(c) : '';
+  }
   function publicHTML() {
     const p = state.pub;
     const wrap = (inner) => `<div class="pubdoc"><img src="assets/logo-white.png" alt="Rematch" class="viewer-logo">${inner}</div>`;
@@ -489,6 +592,12 @@
     if (p.status === 'gone') return wrap('<h1>Link turned off</h1><p class="muted">This file isn\'t being shared anymore. Ask the band for a new link.</p>');
     if (p.status === 'error') return wrap(`<h1>Can't load the file</h1><p class="muted">${e(p.error || 'Check your connection and try again.')}</p>`);
     const d = p.doc, f = d.file;
+    const page = sheetOf(d);
+    if (page) {
+      const c = parse(d);
+      return `<div class="print-toolbar no-print"><span class="small muted">${e(d.title)}${c.at ? ` · Updated ${e(fmtWhen(c.at))}` : ''}</span>
+        <button class="btn btn-primary" data-act="do-print">Print or save as PDF</button></div>${page}`;
+    }
     return wrap(`<section class="card pubdoc-card">
       <div class="doc-head"><div class="doc-icon">${slot(d.kind).icon}</div><h2>${e(d.title)}</h2></div>
       <div class="small muted doc-file">${e(f.name)} · ${fmtSize(f.size)}</div>
@@ -516,7 +625,7 @@
       if (!look.exists()) { state.pub.status = 'gone'; return renderPublic(); }
       const snap = await f.fs.getDoc(f.fs.doc(f.db, 'bandDocs', look.data().docId));
       const x = snap.exists() ? snap.data() : null;
-      if (!x || x.publicId !== pid || !x.file) { state.pub.status = 'gone'; return renderPublic(); }
+      if (!x || x.publicId !== pid || !(x.file || sheetOf(x))) { state.pub.status = 'gone'; return renderPublic(); }
       state.pub.doc = Object.assign({ id: snap.id }, x, { updatedMs: x.updatedAt && x.updatedAt.toMillis ? x.updatedAt.toMillis() : 0 });
       state.pub.status = 'ready';
     } catch (err) {
@@ -543,6 +652,13 @@
     const d = find(b.dataset.id);
     if (!d) return;
     const a = b.dataset.doc;
+    if (a === 'rename') { renameModal(d); return; }
+    if (a === 'delete' && (d.content || (d === first('rider') && edited(d, 'rider')))) {
+      if (confirm(`Delete the uploaded file "${d.file.name}" for everyone? The edited version${d.publicId ? ' and its venue link stay' : ' stays'}. This can't be undone.`)) {
+        removeFile(d).then(() => U.toast('Deleted')).catch((err) => U.toast(friendly(err)));
+      }
+      return;
+    }
     if (a === 'open' || a === 'download' || a === 'share') act(d, a);
     else if (a === 'delete') {
       if (confirm(`Delete "${d.title}" for everyone? ${d.publicId ? 'Its venue link stops working. ' : ''}This can't be undone.`)) {
@@ -562,10 +678,10 @@
   app.addEventListener('change', (ev) => {
     const t = ev.target;
     if (t.hasAttribute('data-doc-public')) {
-      const d = find(t.dataset.id);
-      if (!d) return;
+      const d = find(t.dataset.id) || null;
+      if (!d && t.dataset.id) return;
       t.disabled = true;
-      setPublic(d, t.checked).then(() => U.toast(t.checked ? 'Venue link on' : 'Venue link off'))
+      setPublic(d, t.checked, t.dataset.kind).then(() => U.toast(t.checked ? 'Venue link on' : 'Venue link off'))
         .catch((err) => { t.checked = !t.checked; t.disabled = false; U.toast(friendly(err)); });
       return;
     }
@@ -576,14 +692,16 @@
     const kind = t.dataset.kind, docId = t.dataset.id || null, title = t.dataset.title;
     const d = docId && find(docId);
     if (kind === 'w9' || (kind === 'other' && !docId)) return uploadModal({ kind, docId, file, title, replacing: !!d });
-    if (d && d.file && !confirm(`Replace "${d.title}" (${d.file.name}) with ${file.name}? The old file is removed for everyone.`)) return;
+    if (d && d.file && !confirm(`Replace "${d.title}" (${d.file.name}) with ${file.name}? The old file is removed for everyone.${edited(d, kind) ? ' The edited version isn\'t changed, and the venue link keeps opening that.' : ''}`)) return;
     doUpload({ kind, docId, file, title: kind === 'other' ? title : '' });
   });
 
   document.addEventListener('keydown', (ev) => { if (ev.key === 'Escape' && modal.el) closeModal(); });
 
   window.Docs = {
-    SLOTS, page, publicPage, venueLinks, start, closeModal,
+    SLOTS, page, publicPage, venueLinks, start, closeModal, first, myName, updated, asFile, saveContent, removeContent,
     get list() { return state.docs; },
+    get loaded() { return state.loaded; },
+    get error() { return state.error; },
   };
 })();

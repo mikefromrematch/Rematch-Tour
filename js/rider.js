@@ -4,12 +4,13 @@
  * A show that needs something different keeps its own copy in day.settlement.rider. It's in there,
  * and only once it's been changed, on purpose: every version of the app strips settlement from
  * shared links and viewer copies, and a new default day field would change every day's sync hash. */
+/* Once edited, a copy also goes on the Docs rider record (Docs.syncRider), for its venue link. */
 (function () {
   const e = U.esc;
   const TITLES = ['Band & Crew', 'Parking', 'Hospitality', 'Merchandise', 'Contact'];
   const MAX = 40000;
   // draft: what's open in the editor, { key: 'band' | day id, base, sections, note }.
-  const state = { uid: null, unsub: null, docs: [], loaded: false, error: null, draft: null, reading: false, msg: '' };
+  const state = { uid: null, unsub: null, docs: [], loaded: false, error: null, draft: null, reading: null, msg: '', show: false };
   const fs = () => Cloud.f.fs;
   const ref = (id) => fs().doc(Cloud.f.db, 'bandRider', id);
   const signedIn = () => !!(window.Cloud && Cloud.state === 'signed-in' && Cloud.f);
@@ -26,7 +27,8 @@
   const fromAI = (j) => tidy((Array.isArray(j && j.sections) ? j.sections : []).filter(Boolean)
     .map((s) => ({ title: s.title, text: (Array.isArray(s.lines) ? s.lines : []).filter((l) => typeof l === 'string').join('\n') })));
   function parse(data) {
-    try { return tidy(JSON.parse(data).sections); } catch (x) { return []; }
+    try { const x = JSON.parse(data); return { sections: tidy(x.sections), madeAt: Number(x.at) || 0, by: str(x.by) }; }
+    catch (x) { return { sections: [], madeAt: 0, by: '' }; }
   }
 
   const master = () => state.docs[0] || null;
@@ -37,6 +39,16 @@
     if (own.length) return { own: true, sections: own };
     const m = master();
     return m && m.sections.length ? { own: false, sections: m.sections } : null;
+  }
+
+  // What the Docs rider record should hold, for its venue link. `at` only goes up: it's in the data,
+  // or for a save from an older version of the app, when the server got it.
+  function published() {
+    const m = master();
+    if (!m || !m.sections.length) return null;
+    const at = m.madeAt || m.at;
+    const content = JSON.stringify({ sections: m.sections, at, by: m.by });
+    return Number.isFinite(at) && content.length <= MAX ? { at, content } : null;
   }
 
   function head(day) {
@@ -70,12 +82,13 @@
     state.unsub = fs().onSnapshot(
       fs().query(fs().collection(Cloud.f.db, 'bandRider'), fs().where('memberUids', 'array-contains', uid)),
       (snap) => {
-        state.docs = snap.docs.map((d) => { const x = d.data(); return Object.assign({}, x, { id: d.id, at: ms(x.updatedAt), sections: parse(x.data) }); })
+        state.docs = snap.docs.map((d) => { const x = d.data(); return Object.assign({}, x, { id: d.id, at: ms(x.updatedAt) }, parse(x.data)); })
           .sort((a, b) => (a.at === b.at ? (a.id < b.id ? -1 : 1) : b.at - a.at));
         state.loaded = true;
         state.error = null;
         syncMembers();
         redraw();
+        window.dispatchEvent(new CustomEvent('rider'));
       },
       (err) => { state.error = Cloud.friendly(err); state.loaded = true; redraw(); },   // keeps unsub, so drawing doesn't retry forever
     );
@@ -105,16 +118,18 @@
   ].join('\n');
   const schema = (S) => S.object({ properties: { sections: S.array({ items: S.object({ properties: { title: S.string(), lines: S.array({ items: S.string() }) } }) }) } });
 
-  async function read(file) {
-    state.reading = true; state.msg = ''; redraw(true);
+  async function read(getFile) {
+    const job = {};
+    state.reading = job; state.msg = ''; redraw(true);
+    let got = [], msg = '';
     try {
-      const got = fromAI(await Flyer.ask(PROMPT, schema, [await Flyer.prepare(file)]));
-      if (got.length) edit('band', got, 'Check this against your rider. Nothing is saved until you tap Save.');
-      else state.msg = "Couldn't find a rider in that file. Try another file, or type it in.";
-    } catch (x) {
-      state.msg = Flyer.friendly(x);
-    }
-    state.reading = false;
+      got = fromAI(await Flyer.ask(PROMPT, schema, [await Flyer.prepare(await getFile())]));
+      if (!got.length) msg = "Couldn't find a rider in that file. Try another file, or type it in.";
+    } catch (x) { msg = Flyer.friendly(x); }
+    if (state.reading !== job) return; // cancelled, or another file picked
+    state.reading = null;
+    state.msg = msg;
+    if (!msg) edit('band', got, 'Check this against your rider. Nothing is saved until you tap Save.');
     redraw(true);
   }
 
@@ -133,7 +148,8 @@
   function save() {
     const d = state.draft;
     const sections = tidy(d.sections);
-    const data = JSON.stringify({ sections });
+    const m0 = d.key === 'band' && master();
+    const data = JSON.stringify(d.key === 'band' ? { sections, at: Math.max(Date.now(), m0 ? (m0.madeAt || 0) + 1 : 0), by: signedIn() ? Docs.myName() : '' } : { sections });
     if (!sections.length) { state.msg = 'Add at least one line first.'; return redraw(true); }
     if (data.length > MAX) { state.msg = "That's too long to save. Shorten it a bit."; return redraw(true); }
     if (saved(d.key) !== d.base && !confirm('Someone else changed this rider while you were editing. Replace their version with yours?')) return undefined;
@@ -179,7 +195,8 @@
         <textarea data-rider-f="text" data-id="${s.id}" rows="${Math.max(2, s.text.split('\n').length + 1)}" aria-label="Items, one per line">${e(s.text)}</textarea>
       </div>`).join('')}
       ${msg()}
-      <div class="btn-row">${btn('add', '+ Add section')}${btn('save', 'Save', 'btn-primary')}${btn('cancel', 'Cancel', 'btn-ghost')}</div>
+      <div class="btn-row">${btn('add', '+ Add section')}${d.key !== 'band' ? '' : state.reading ? '<span class="small muted">Reading the file…</span>' : fileBtn('Fill in from a file', 'btn-ghost')}</div>
+      <div class="btn-row">${btn('save', 'Save', 'btn-primary')}${btn('cancel', 'Cancel', 'btn-ghost')}</div>
     </div>`;
   }
   const fileBtn = (label, cls) => `<label class="btn btn-sm ${cls}">${label}<input type="file" accept="application/pdf,image/*" hidden data-rider-file></label>`;
@@ -191,14 +208,18 @@
     if (!state.loaded) return '<p class="small muted">Loading the rider…</p>';
     const m = master();
     if (m && m.sections.length) {
-      return `${preview(m.sections)}${msg()}<div class="btn-row">${btn('edit-band', 'Edit')}<a class="btn btn-sm" href="#/rider/band">Print or save as PDF</a>${fileBtn('Replace from a file', 'btn-ghost')}</div>`;
+      return `<div class="small muted">${Docs.updated({ at: m.madeAt || m.at, by: m.by })}</div>${msg()}
+        <div class="btn-row">${btn('edit-band', 'Edit', 'btn-primary')}<a class="btn btn-sm" href="#/rider/band">Print or save as PDF</a>${btn('show', state.show ? 'Hide rider ▴' : 'Show rider ▾', 'btn-ghost', `aria-expanded="${state.show}"`)}</div>
+        <div ${state.show ? '' : 'hidden'}>${preview(m.sections)}</div>`;
     }
+    const f = Docs.first('rider');
     return `<p class="small muted">Set it up once and every show gets its own copy, with the date, venue and times filled in.</p>${msg()}
-      <div class="btn-row">${fileBtn('Read it from a PDF or photo', 'btn-primary')}${btn('type', 'Type it in')}</div>`;
+      <div class="btn-row">${f && f.file ? btn('read-file', 'Read it from the uploaded file', 'btn-primary') : fileBtn('Read it from a PDF or photo', 'btn-primary')}${btn('type', 'Type it in')}</div>`;
   }
-  function bandCard() {
+  // Inside the Docs page's Rider box.
+  function bandHost() {
     start();
-    return `<section class="card rd-band"><div class="card-h"><h2>Band rider</h2></div><div data-rider-host="band">${bandBody()}</div></section>`;
+    return `<div data-rider-host="band">${bandBody()}</div>`;
   }
 
   function dayBody(day) {
@@ -241,20 +262,23 @@
     const m = master();
     const r = day ? of(day) : m && m.sections.length ? { own: false, sections: m.sections } : null;
     if (!r) return '';
-    const isContact = (s) => /^contacts?$/i.test(s.title);
-    const line = (l) => e(l).replace(/[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g, (m) => `<a href="mailto:${m}">${m}</a>`);
-    const h = day ? head(day) : [];
     return `
     <div class="print-toolbar no-print">
       <a class="btn btn-ghost" href="${back(day)}">‹ Back</a>
       <span class="small muted">${r.own ? 'Changed for this show' : 'Band rider'}</span>
       <button class="btn btn-primary" data-act="do-print">Print or save as PDF</button>
-    </div>
-    <div class="sheets"><div class="rd-sheet">
+    </div>${sheet(r.sections, day)}`;
+  }
+  // The page itself, also what a venue link opens (Docs' public page, with no day).
+  function sheet(sections, day) {
+    const isContact = (s) => /^contacts?$/i.test(s.title);
+    const line = (l) => e(l).replace(/[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g, (m) => `<a href="mailto:${m}">${m}</a>`);
+    const h = day ? head(day) : [];
+    return `<div class="sheets"><div class="rd-sheet">
       <img src="assets/logo-rider.png" alt="${e(Store.settings().bandName || 'Rematch')}" class="rd-logo">
       <hr>
       ${day ? `<div class="rd-show"><strong>${e(h[0])}</strong>${h.slice(1).map((l) => `<div>${e(l)}</div>`).join('')}</div>` : ''}
-      ${r.sections.map((s) => (isContact(s)
+      ${sections.map((s) => (isContact(s)
         ? `<section class="rd-contact"><h2>${e(s.title)}</h2><hr>${lines(s.text).map((l) => `<div>${line(l)}</div>`).join('')}</section>`
         : `<section><h2>${e(s.title)}</h2><ul>${lines(s.text).map((l) => `<li>${line(l)}</li>`).join('')}</ul></section>`)).join('')}
     </div></div>`;
@@ -284,7 +308,7 @@
     if (!t.matches || !t.matches('[data-rider-file]')) return;
     const file = t.files && t.files[0];
     t.value = '';
-    if (file && (!state.draft || confirm('You have another rider open with changes that aren\'t saved. Discard them?'))) read(file);
+    if (file && (!state.draft || confirm('You have another rider open with changes that aren\'t saved. Discard them?'))) read(() => file);
   });
   app.addEventListener('click', (ev) => {
     const b = ev.target.closest('[data-rider]');
@@ -292,8 +316,10 @@
     const act = b.dataset.rider, d = state.draft;
     const i = d ? d.sections.findIndex((x) => x.id === b.dataset.id) : -1;
     let focus = null;
-    if (/^(edit-band|edit-day|type)$/.test(act) && d && !confirm('You have another rider open with changes that aren\'t saved. Discard them?')) return;
+    if (/^(edit-band|edit-day|type|read-file)$/.test(act) && d && !confirm('You have another rider open with changes that aren\'t saved. Discard them?')) return;
     if (act === 'edit-band') edit('band', master().sections);
+    else if (act === 'show') state.show = !state.show;
+    else if (act === 'read-file') { const f = Docs.first('rider'); if (f && f.file) read(() => Docs.asFile(f)); return; }
     else if (act === 'type') edit('band', TITLES.map((title) => ({ title, text: '' })));
     else if (act === 'edit-day') { const day = findDay(b.dataset.id); if (day && of(day)) edit(day.id, of(day).sections); }
     else if (act === 'reset') {
@@ -303,7 +329,7 @@
       Store.save(true);
     } else if (!d) return;
     else if (act === 'save') { save(); return; }
-    else if (act === 'cancel') { state.draft = null; state.msg = ''; }
+    else if (act === 'cancel') { state.draft = null; state.reading = null; state.msg = ''; }
     else if (act === 'add') { const s = { id: U.uid(), title: '', text: '' }; d.sections.push(s); focus = s.id; }
     else if (i >= 0 && act === 'del') d.sections.splice(i, 1);
     else if (i >= 0 && (act === 'up' || act === 'down')) {
@@ -324,5 +350,5 @@
     else if (t === 'tours-synced' || t === 'change') syncMembers();
   });
 
-  window.Rider = { start, lines, tidy, fromAI, of, head, text, bandCard, section, print, waiting };
+  window.Rider = { start, lines, tidy, fromAI, of, head, text, parse, published, bandHost, section, sheet, print, waiting };
 })();

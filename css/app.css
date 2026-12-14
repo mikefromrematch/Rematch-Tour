@@ -515,6 +515,8 @@ body.viewer:not(.viewer-in) #nav-account { display: none; }
 .doc-up span:first-child { flex: none; max-width: 60%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .doc-up .bar { flex: 1; height: 8px; background: #262626; border-radius: 6px; overflow: hidden; }
 .doc-add p { margin-top: 0; }
+.doc-upl { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line); }
+.doc-card:has(.il-edit), .doc-card:has(.rd-edit) { grid-column: 1 / -1; }
 .mail-panel a, .doc-card a:not(.btn) { color: #7fb3ff; }
 
 .modal { position: fixed; inset: 0; z-index: 1500; background: rgba(0,0,0,.72); display: flex; align-items: center; justify-content: center; padding: calc(12px + env(safe-area-inset-top)) 12px 12px; }
@@ -608,6 +610,30 @@ body.public-doc .brand { pointer-events: none; }
 .rd-edit-h { display: flex; gap: 6px; margin-bottom: 6px; }
 .rd-edit-h input { flex: 1; min-width: 0; font-weight: 600; }
 .rd-edit textarea { width: 100%; }
+
+/* Input list: a table in the box, one line per channel in the editor (three on phones) */
+.il-prev { overflow-x: auto; }
+.il-table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+.il-table th { text-align: left; font-size: 12px; font-weight: 600; color: var(--muted); }
+.il-table th, .il-table td { padding: 6px 8px 6px 0; border-bottom: 1px solid var(--line); vertical-align: top; overflow-wrap: anywhere; }
+.il-table .il-mic, .il-table .il-stand { overflow-wrap: break-word; } /* SM57 stays in one piece */
+.il-table .il-ch { width: 3.2em; white-space: nowrap; }
+.il-foot { white-space: pre-line; overflow-wrap: anywhere; }
+.il-labels, .il-row { display: grid; grid-template-columns: 64px 1.3fr 1fr 1fr 1.3fr 132px; gap: 6px; align-items: center; }
+.il-row { padding: 4px 0; }
+.il-row input { min-width: 0; width: 100%; }
+.il-tools { display: flex; gap: 6px; }
+.il-edit .fld { margin-top: 14px; }
+.doc-upl > .btn-row:first-child { margin-top: 0; }
+@media (max-width: 760px) {
+  .il-labels { display: none; }
+  .il-row { grid-template-columns: 52px 1fr 1fr 132px; padding: 10px 0; border-top: 1px solid var(--line); }
+  .il-row .il-name { grid-column: 2 / 4; }
+  .il-row .il-tools { grid-column: 4; grid-row: 1; }
+  .il-row .il-mic { grid-column: 1 / 3; }
+  .il-row .il-stand { grid-column: 3 / 5; }
+  .il-row .il-notes { grid-column: 1 / -1; }
+}
 
 /* "A new version is ready" */
 #update-bar {

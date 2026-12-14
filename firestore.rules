@@ -154,11 +154,13 @@ service cloud.firestore {
           && (!('enc' in f) || f.enc is map));
       }
       function validDoc(d) {
-        return d.keys().hasOnly(['kind', 'title', 'ownerUid', 'memberUids', 'file', 'publicId', 'createdAt', 'updatedAt', 'updatedBy'])
+        return d.keys().hasOnly(['kind', 'title', 'ownerUid', 'memberUids', 'file', 'content', 'publicId', 'createdAt', 'updatedAt', 'updatedBy'])
           && d.kind in ['rider', 'stageplot', 'inputlist', 'w9', 'other']
           && d.title is string && d.title.size() > 0 && d.title.size() < 200
           && d.memberUids is list && d.memberUids.size() <= 300 && d.ownerUid in d.memberUids
           && validFile(d.get('file', null))
+          // The version edited in the app (JSON). Never on a W-9, which is only ever an encrypted file.
+          && (!('content' in d) || (d.content is string && d.content.size() <= 40000 && d.kind in ['rider', 'inputlist']))
           && (d.get('publicId', null) == null || (d.publicId is string && d.publicId.size() >= 16 && d.publicId.size() < 64))
           && (d.kind != 'w9' || d.get('file', null) == null || 'enc' in d.file);
       }
@@ -179,7 +181,7 @@ service cloud.firestore {
         && request.resource.data.kind == resource.data.kind
         && (!('updatedBy' in changed()) || request.resource.data.updatedBy.uid == uid())
         && (isOwner() || isAdmin()
-          || (isReader() && changed().hasOnly(['title', 'file', 'publicId', 'updatedAt', 'updatedBy'])));
+          || (isReader() && changed().hasOnly(['title', 'file', 'content', 'publicId', 'updatedAt', 'updatedBy'])));
 
       allow delete: if isOwner();
 
