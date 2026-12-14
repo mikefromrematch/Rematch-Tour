@@ -83,7 +83,7 @@
       id = parts[1];
     }
     const inViewer = !!Live.viewing;
-    if (inViewer && (view === 'expenses' || view === 'tours' || view === 'account' || view === 'admin' || view === 'docs' || view === 'doc' || view === 'songs' || view === 'setlist')) view = 'overview';
+    if (inViewer && (view === 'expenses' || view === 'tours' || view === 'account' || view === 'admin' || view === 'docs' || view === 'doc' || view === 'songs' || view === 'setlists' || view === 'setlist')) view = 'overview';
     document.body.classList.toggle('public-doc', view === 'doc');
     if (view !== 'docs' && view !== 'doc') Docs.closeModal();
     if (view !== 'admin' && ctx.adminUnsub) { ctx.adminUnsub(); ctx.adminUnsub = null; ctx.adminList = null; }
@@ -95,9 +95,10 @@
     Suggest.close();
     ctx.view = view;
     ctx.day = null;
+    ctx.saved = null;
     setNavLinks();
     document.body.classList.toggle('print-mode', view === 'print' || view === 'print-all' || view === 'setlist');
-    U.$$('[data-nav]').forEach((a) => a.classList.toggle('active', a.dataset.nav === (view === 'day' ? 'overview' : view)));
+    U.$$('[data-nav]').forEach((a) => a.classList.toggle('active', a.dataset.nav === (view === 'day' ? 'overview' : view === 'setlists' ? 'songs' : view)));
 
     if (inViewer && !Store.isShared()) {
       const msgs = {
@@ -118,6 +119,7 @@
       ctx.day = d;
       app.innerHTML = inViewer ? LiveViews.viewerDay(d, viewer.meta) : Views.day(d);
       drawVenueMemory();
+      renderSlPanel();
       if (ctx.advance && ctx.advance.dayId !== d.id) ctx.advance = null;
       if (ctx.toolsDay !== d.id) { ctx.advMailOpen = false; ctx.guestMailOpen = false; ctx.toolsDay = d.id; }
       if (!inViewer && ctx.advance) renderAdvance();
@@ -131,6 +133,11 @@
     } else if (view === 'songs') {
       if (window.Cloud && Cloud.state !== 'off') Cloud.boot();
       app.innerHTML = Songs.page();
+    } else if (view === 'setlists') {
+      if (window.Cloud && Cloud.state !== 'off') Cloud.boot();
+      ctx.saved = (id && SavedSets.find(id)) || null;
+      ctx.savedId = id || null;
+      app.innerHTML = SavedSets.page(id);
     } else if (view === 'doc' && id) {
       app.innerHTML = Docs.publicPage(id);
     } else if (view === 'tours') {
@@ -237,7 +244,7 @@
     const d = ev.detail;
     if (d.type === 'auth') {
       setAccountNav();
-      if (['account', 'tours', 'admin', 'docs', 'songs'].includes(ctx.view)) cloudRerender();
+      if (['account', 'tours', 'admin', 'docs', 'songs', 'setlists'].includes(ctx.view)) cloudRerender();
     } else if (d.type === 'change') {
       if (ctx.view === 'day' && ctx.day && d.dayIds && d.tourId && !d.dayIds.includes(ctx.day.id) && !d.tours) {
         // Another day changed; only the prev/next labels could differ. Skip the re-render.
@@ -251,7 +258,17 @@
   });
 
   window.addEventListener('docs', () => { if (ctx.view === 'docs') cloudRerender(); });
-  window.addEventListener('songs', () => { if (ctx.view === 'day' && ctx.day) rerenderSection('setlist'); });
+  window.addEventListener('songs', () => { if ((ctx.view === 'day' && ctx.day) || ctx.saved) rerenderSection('setlist'); });
+  window.addEventListener('savedsets', (ev) => {
+    if (ctx.view === 'day' && ctx.day) { rerenderSection('setlist'); return; }
+    if (ctx.view !== 'setlists') return;
+    if (ctx.saved) {
+      if (ev.detail.gone.includes(ctx.saved.id)) { U.toast(`"${ctx.saved.name}" was deleted`); location.hash = '#/setlists'; return; }
+      rerenderSection('setlist');
+      const name = app.querySelector('[data-set-name]');
+      if (name && name !== document.activeElement) name.value = ctx.saved.name;
+    } else cloudRerender();
+  });
 
   /* ---------- Flyer import ---------- */
   function renderFlyer() {
@@ -720,6 +737,7 @@
       ev.target.blur();
       return;
     }
+    if (ev.key === 'Enter' && ev.target.matches && ev.target.matches('[data-set-name]')) { ev.preventDefault(); ev.target.blur(); return; }
     if (ev.key === 'Enter' && ev.target.matches && ev.target.matches('[data-setlist-type]')) {
       ev.preventDefault();
       const t = ev.target.value;
@@ -740,6 +758,12 @@
 
   /* ---------- Setlist card ---------- */
   // What's typed in the setlist card survives a re-render (own edits, catalog or cloud updates).
+  // What the setlist editor is working on: the show on screen, or a saved setlist.
+  const slOn = () => ctx.saved || ctx.day;
+  const slSave = (x) => { if (x.saved) SavedSets.save(x); else Store.save(true); };
+  // By id, without Store.day(), which would switch the current tour.
+  const anyDay = (id) => Store.ownTours().flatMap((t) => t.days).find((x) => x.id === id);
+
   function slKeep(host) {
     const type = host.querySelector('[data-setlist-type]');
     const search = host.querySelector('[data-setlist-search]');
@@ -747,7 +771,7 @@
     let focus = null, brk = null;
     if (a && host.contains(a)) {
       if (a.matches('[data-sl-break]')) brk = { id: a.dataset.slBreak, value: a.value, start: a.selectionStart, end: a.selectionEnd };
-      else focus = a.matches('[data-setlist-search]') ? 'search' : a.matches('[data-setlist-type]') ? 'type' : null;
+      else focus = a.matches('[data-setlist-search]') ? 'search' : a.matches('[data-setlist-type]') ? 'type' : a.closest('[data-form=sl-save]') ? 'save' : null;
     }
     return { type: type ? type.value : '', search: search ? search.value : '', focus, brk };
   }
@@ -756,24 +780,24 @@
     const search = host.querySelector('[data-setlist-search]');
     if (type) type.value = k.type;
     if (search) { search.value = k.search; slFilter(); }
-    const el = k.focus === 'search' ? search : k.focus === 'type' ? type : null;
-    if (el) el.focus();
     if (k.brk) {
       const b = U.$$('[data-sl-break]', host).find((x) => x.dataset.slBreak === k.brk.id);
       if (b) { b.value = k.brk.value; b.focus(); try { b.setSelectionRange(k.brk.start, k.brk.end); } catch (x) { /* ignore */ } }
     }
     const count = document.getElementById('sl-count');
-    if (count && ctx.day) count.outerHTML = Views.setlistCount(ctx.day);
-    if (ctx.slCopy === (ctx.day && ctx.day.id)) renderSlCopy();
+    if (count) count.outerHTML = Views.setlistCount(slOn());
+    renderSlPanel();
+    const el = k.focus === 'search' ? search : k.focus === 'type' ? type : k.focus === 'save' ? host.querySelector('[data-form=sl-save] input') : null;
+    if (el) el.focus();
   }
   function slFilter() {
     const s = app.querySelector('[data-setlist-search]');
     const q = s ? s.value.trim().toLowerCase() : '';
     U.$$('.sl-song', app).forEach((b) => { b.hidden = !!q && !b.dataset.key.includes(q); });
   }
-  function slChanged() { Store.save(true); rerenderSection('setlist'); }
+  function slChanged() { slSave(slOn()); rerenderSection('setlist'); }
   function slAddTitle(title) {
-    const d = ctx.day;
+    const d = slOn();
     if (!d) return;
     const known = window.Songs && Songs.find(title);
     const item = Setlist.add(d.setlist, known ? known.title : title);
@@ -781,41 +805,80 @@
     if (!known && window.Songs && Songs.ready) Songs.add(item.title).catch((x) => console.warn('song add', x));
     slChanged();
   }
-  function renderSlCopy() {
+  // The panel under a show's setlist: copy from a show, use a saved setlist, or save this one.
+  function renderSlPanel() {
     const host = document.getElementById('sl-copy-host');
     if (!host || !ctx.day) return;
-    if (ctx.slCopy !== ctx.day.id) { host.innerHTML = ''; return; }
-    const others = Store.days().filter((x) => x.id !== ctx.day.id && x.type === 'show' && x.setlist.length);
-    host.innerHTML = `<div class="sl-copy">
-      <div class="small muted">Copy the setlist from:</div>
-      ${others.map((x) => `<button class="btn btn-sm" data-act="sl-copy-go" data-day="${U.esc(x.id)}">${U.esc(U.fmtDate(x.date, { weekday: 'short', month: 'short', day: 'numeric' }))}${x.city ? ' · ' + U.esc(x.city) : ''} (${Setlist.count(x.setlist)})</button>`).join('')}
-      <button class="btn btn-sm btn-ghost" data-act="sl-copy-close">Cancel</button>
-    </div>`;
+    const p = ctx.slPanel && ctx.slPanel.dayId === ctx.day.id ? ctx.slPanel : null;
+    if (!p) { host.innerHTML = ''; return; }
+    const cancel = '<button type="button" class="btn btn-sm btn-ghost" data-act="sl-panel-close">Cancel</button>';
+    if (p.kind === 'save') {
+      host.innerHTML = `<form class="sl-copy" data-form="sl-save" autocomplete="off">
+        <input name="name" value="${U.esc(p.name)}" placeholder="Name this setlist…" maxlength="${Setlist.MAX}" aria-label="Setlist name" required enterkeyhint="done">
+        <button class="btn btn-sm btn-primary">Save</button>${cancel}</form>`;
+      return;
+    }
+    if (p.kind === 'use') {
+      host.innerHTML = `<div class="sl-copy"><div class="small muted">Use a saved setlist:</div>
+        ${SavedSets.list.map((x) => `<button class="btn btn-sm" data-act="sl-use-go" data-id="${U.esc(x.id)}">${U.esc(x.name)} (${Setlist.count(x.setlist)})</button>`).join('')}${cancel}</div>`;
+      return;
+    }
+    const now = Store.tour();
+    const tours = [now, ...Store.ownTours().filter((t) => t !== now)].map((t) => ({
+      t, days: t.days.filter((x) => x.id !== ctx.day.id && x.type === 'show' && x.setlist.length).sort((a, b) => (a.date < b.date ? 1 : -1)),
+    })).filter((x) => x.days.length);
+    host.innerHTML = `<div class="sl-copy"><div class="small muted">Copy the setlist from:</div>
+      <div class="sl-shows">${tours.map(({ t, days }) => `${tours.length > 1 || t !== now ? `<div class="small muted">${U.esc(t.name)}</div>` : ''}${days.map((x) => `<button class="btn btn-sm" data-act="sl-copy-go" data-day="${U.esc(x.id)}">${U.esc(U.fmtDate(x.date, Object.assign({ month: 'short', day: 'numeric' }, t === now ? { weekday: 'short' } : { year: 'numeric' })))}${x.city ? ' · ' + U.esc(x.city) : ''} (${Setlist.count(x.setlist)})</button>`).join('')}`).join('')}</div>${cancel}</div>`;
+  }
+  function slPanel(kind) {
+    ctx.slPanel = kind ? { dayId: ctx.day.id, kind, name: '' } : null;
+    renderSlPanel();
+    const input = app.querySelector('[data-form=sl-save] input');
+    if (input) input.focus();
+  }
+  function slReplace(list, from) {
+    const d = ctx.day;
+    if (d.setlist.length && !confirm(`Replace this setlist with ${from}?`)) return;
+    d.setlist = Setlist.copy(list);
+    ctx.slPanel = null;
+    slChanged();
+  }
+  function slSaveAs(name) {
+    const have = SavedSets.byName(name);
+    if (have) {
+      if (!confirm(`Replace the saved setlist "${have.name}" with this one?`)) return;
+      have.setlist = Setlist.copy(ctx.day.setlist);
+      SavedSets.save(have);
+    } else if (!SavedSets.create(name, ctx.day.setlist)) return;
+    ctx.slPanel = null;
+    renderSlPanel();
+    U.toast(`Saved "${Setlist.clean(have ? have.name : name)}". Find it under Songs → Setlists.`);
   }
   function slSaveLabel(input) {
-    const d = ctx.day;
+    const d = slOn();
     if (!d) return;
     if (Setlist.setLabel(d.setlist, input.dataset.slBreak, input.value)) {
       input.value = d.setlist.find((x) => x.id === input.dataset.slBreak).title;
-      Store.save(true);
+      slSave(d);
     }
   }
-  function slUndo(dayId, removed) {
-    const day = Store.day(dayId);
-    if (!day) return;
-    Setlist.restore(day.setlist, removed);
-    Store.save(true);
-    if (ctx.day && ctx.day.id === dayId) rerenderSection('setlist');
+  function slUndo(from, removed) {
+    const x = from.saved ? SavedSets.find(from.id) : anyDay(from.id);
+    if (!x) return;
+    Setlist.restore(x.setlist, removed);
+    slSave(x);
+    if (slOn() && slOn().id === x.id) rerenderSection('setlist');
   }
 
   /* ---------- Partial re-render (keeps focus) ---------- */
   function rerenderSection(name) {
     const host = app.querySelector(`[data-section="${name}"]`);
-    if (!host || !ctx.day || !Views.sections[name]) return;
+    const on = name === 'setlist' ? slOn() : ctx.day;
+    if (!host || !on || !Views.sections[name]) return;
     const active = document.activeElement;
     const bind = active && active.dataset ? active.dataset.bind : null;
     const keep = name === 'setlist' ? slKeep(host) : null;
-    host.innerHTML = Views.sections[name](ctx.day);
+    host.innerHTML = Views.sections[name](on);
     if (keep) slRestore(host, keep);
     if (name === 'travel') mountDayMap(ctx.day);
     if (name === 'checklist' && ctx.advMailOpen) renderAdvMail();
@@ -860,8 +923,7 @@
     U.toast(`Brought in ${done.count} item${done.count === 1 ? '' : 's'}`, { label: 'Undo', onClick: () => vmUndo(d.id, done) });
   }
   function vmUndo(dayId, done) {
-    // Not Store.day(): that would switch the current tour.
-    const day = Store.ownTours().flatMap((t) => t.days).find((x) => x.id === dayId);
+    const day = anyDay(dayId);
     if (!day) return;
     Venues.undo(day, done);
     vmShow(day);
@@ -905,7 +967,8 @@
   app.addEventListener('input', (ev) => {
     const t = ev.target;
     if (t.matches('[data-setlist-search]')) { slFilter(); return; }
-    if (t.matches('[data-setlist-type]') || t.matches('[data-sl-break]')) return;
+    if (t.matches('[data-setlist-type]') || t.matches('[data-sl-break]') || t.matches('[data-set-name]')) return;
+    if (t.closest('[data-form=sl-save]')) { if (ctx.slPanel) ctx.slPanel.name = t.value; return; }
     if (t.dataset.adv && ctx.advance && t.type !== 'checkbox') {
       const r = ctx.advance.rows[+t.dataset.i];
       if (r) r[t.dataset.adv] = t.value;
@@ -950,6 +1013,7 @@
   app.addEventListener('change', (ev) => {
     const t = ev.target;
     if (t.matches && t.matches('[data-sl-break]')) { slSaveLabel(t); return; }
+    if (t.matches && t.matches('[data-set-name]')) { if (ctx.saved) { SavedSets.rename(ctx.saved, t.value); t.value = ctx.saved.name; } return; }
     if (t.dataset.vm) { if (ctx.day) vmPicks()[t.dataset.vm] = t.checked; return; }
     if (t.dataset.act === 'import') return handleImport(t);
     if (t.dataset.act === 'toggle-exp') { ctx.printExp = t.checked; renderPrint(); return; }
@@ -1068,6 +1132,13 @@
       return;
     }
 
+    if (kind === 'sl-save' && ctx.day) { if (Setlist.clean(data.name)) slSaveAs(data.name); return; }
+    if (kind === 'set-new') {
+      const made = SavedSets.create(data.name, []);
+      if (made) location.hash = '#/setlists/' + made.id;
+      return;
+    }
+
     if (kind === 'add-exp' && ctx.day) {
       ctx.day.expenses.push({
         id: U.uid(), time: data.time, category: data.category.trim(), description: data.description.trim(),
@@ -1158,36 +1229,47 @@
         break;
       case 'do-print': window.print(); break;
       case 'sl-add': slAddTitle(b.dataset.title); break;
-      case 'sl-up': case 'sl-down':
+      case 'sl-up': case 'sl-down': {
         // By id, not position: the list may have changed underneath (a deferred cloud update).
-        if (Setlist.move(d.setlist, d.setlist.findIndex((x) => x.id === b.dataset.id), act === 'sl-up' ? -1 : 1)) slChanged();
+        const list = slOn().setlist;
+        if (Setlist.move(list, list.findIndex((x) => x.id === b.dataset.id), act === 'sl-up' ? -1 : 1)) slChanged();
         break;
-      case 'sl-encore': if (Setlist.addEncore(d.setlist)) slChanged(); break;
+      }
+      case 'sl-encore': if (Setlist.addEncore(slOn().setlist)) slChanged(); break;
       case 'sl-break': {
-        const item = Setlist.addBreak(d.setlist);
+        const item = Setlist.addBreak(slOn().setlist);
         slChanged();
         const input = U.$$('[data-sl-break]', app).find((x) => x.dataset.slBreak === item.id);
         if (input) { input.focus(); input.select(); }
         break;
       }
       case 'sl-del': {
-        const gone = Setlist.remove(d.setlist, b.dataset.id);
+        const from = { id: slOn().id, saved: !!slOn().saved };
+        const gone = Setlist.remove(slOn().setlist, b.dataset.id);
         if (!gone) break;
         slChanged();
-        const dayId = d.id;
-        U.toast(gone.item.encore ? 'Encore divider taken out' : gone.item.break ? `Took out the break "${gone.item.title}"` : `Took out "${gone.item.title}"`, { label: 'Undo', onClick: () => slUndo(dayId, gone) });
+        U.toast(gone.item.encore ? 'Encore divider taken out' : gone.item.break ? `Took out the break "${gone.item.title}"` : `Took out "${gone.item.title}"`, { label: 'Undo', onClick: () => slUndo(from, gone) });
         break;
       }
-      case 'sl-copy': ctx.slCopy = d.id; renderSlCopy(); break;
-      case 'sl-copy-close': ctx.slCopy = null; renderSlCopy(); break;
+      case 'sl-copy': slPanel('copy'); break;
+      case 'sl-use': slPanel('use'); break;
+      case 'sl-save': slPanel('save'); break;
+      case 'sl-panel-close': slPanel(null); break;
       case 'sl-copy-go': {
-        const src = Store.day(b.dataset.day);
-        Store.day(d.id); // keep this day's tour current
-        if (!src) break;
-        if (d.setlist.length && !confirm(`Replace this setlist with the one from ${U.fmtDate(src.date)}${src.city ? ' (' + src.city + ')' : ''}?`)) break;
-        d.setlist = Setlist.copy(src.setlist);
-        ctx.slCopy = null;
-        slChanged();
+        const src = anyDay(b.dataset.day);
+        if (src) slReplace(src.setlist, `the one from ${U.fmtDate(src.date)}${src.city ? ' (' + src.city + ')' : ''}`);
+        break;
+      }
+      case 'sl-use-go': {
+        const set = SavedSets.find(b.dataset.id);
+        if (set) slReplace(set.setlist, `"${set.name}"`);
+        break;
+      }
+      case 'set-del': {
+        const set = SavedSets.find(b.dataset.id);
+        if (!set || !confirm(`Delete the saved setlist "${set.name}" for everyone? Shows that used it keep their copy.`)) break;
+        location.hash = '#/setlists';
+        SavedSets.remove(set.id).then(() => U.toast('Setlist deleted'), (x) => U.toast(Cloud.friendly(x)));
         break;
       }
       case 'flyer-cancel': ctx.flyer = null; renderFlyer(); break;

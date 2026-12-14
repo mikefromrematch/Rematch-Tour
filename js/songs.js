@@ -91,7 +91,7 @@
   }
 
   function page() {
-    const head = '<section class="hero"><h1 class="hero-title-static">Songs</h1><div class="hero-sub">The band\'s songs. Tap them to build a setlist on any show day. Shared with everyone on your tours.</div></section>';
+    const head = '<section class="hero"><h1 class="hero-title-static">Songs</h1><div class="hero-sub">The band\'s songs. Tap them to build a setlist on any show day. Shared with everyone on your tours.</div></section>' + SavedSets.tabs('songs');
     if (!window.Cloud || Cloud.state === 'off') return head + '<div class="empty">Accounts aren\'t set up on this copy of the app.</div>';
     if (Cloud.state !== 'signed-in') {
       return head + `<section class="card"><div class="card-h"><h2>Sign in to use Songs</h2></div>

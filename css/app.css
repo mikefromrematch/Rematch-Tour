@@ -557,7 +557,17 @@ body.public-doc .brand { pointer-events: none; }
 .sl-song { min-height: 40px; padding: 6px 12px; border-radius: 20px; border: 1px solid var(--accent); background: rgba(47, 125, 225, .15); color: var(--text); font: inherit; font-size: 14px; cursor: pointer; max-width: 100%; overflow-wrap: anywhere; text-align: left; }
 .sl-song.is-in { opacity: .45; border-color: var(--line); background: transparent; }
 .sl-song[hidden] { display: none; }
-.sl-foot { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.sl-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.sl-foot > :first-child { margin-right: auto; }
+.sl-shows { display: flex; flex-wrap: wrap; gap: 6px; width: 100%; max-height: 300px; overflow-y: auto; }
+.sl-copy input { flex: 1; min-width: 140px; }
+.tabs { display: flex; gap: 4px; margin-bottom: 14px; border-bottom: 1px solid var(--line); }
+.tabs a { padding: 10px 16px; font: 500 15px var(--head); letter-spacing: .05em; text-transform: uppercase; text-decoration: none; color: var(--muted); border-bottom: 2px solid transparent; margin-bottom: -1px; }
+.tabs a.active { color: var(--text); border-bottom-color: var(--accent); }
+.set-list { margin-top: 10px; }
+.set-row { display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 8px 0; border-top: 1px solid var(--line); text-decoration: none; }
+.set-back { display: inline-block; padding: 6px 0; margin-bottom: 6px; }
+.set-name { margin-bottom: 16px; }
 .sl-copy { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--line); }
 .sl-copy .small { width: 100%; }
 .toast button { margin-left: 10px; background: transparent; border: 0; color: var(--accent); font: inherit; font-weight: 700; text-transform: uppercase; cursor: pointer; }

@@ -9,6 +9,7 @@ rules_version = '2';
 // bandDocs/{docId}/chunks/* the file, in pieces (Bytes)
 // publicDocs/{publicId}     venue link lookup: publicId -> docId
 // bandSongs/{songId}        one song in the band's catalog (setlist buttons)
+// bandSetlists/{setId}      one saved setlist
 // profiles/{userId}         someone's profile picture
 //
 // - Only members of a tour can read or edit it and its days.
@@ -235,6 +236,31 @@ service cloud.firestore {
         && request.resource.data.ownerUid == resource.data.ownerUid
         && ((signedIn() && resource.data.ownerUid == uid()) || isAdmin()
           || (isReader() && changed().hasOnly(['title', 'updatedAt'])));
+      allow delete: if isReader() || isAdmin();
+    }
+
+    // Saved setlists: name + the list as JSON. Shared like bandSongs: memberUids = the person who
+    // made it + everyone on their tours. Any reader can edit or delete one.
+    match /bandSetlists/{setId} {
+      function uid() { return request.auth.uid; }
+      function isReader() { return signedIn() && uid() in resource.data.memberUids; }
+      function changed() { return request.resource.data.diff(resource.data).affectedKeys(); }
+      function validSet(d) {
+        return d.keys().hasOnly(['name', 'data', 'ownerUid', 'memberUids', 'createdAt', 'updatedAt'])
+          && d.name is string && d.name.size() > 0 && d.name.size() <= 120
+          && d.data is string && d.data.size() <= 60000
+          && d.ownerUid is string
+          && d.memberUids is list && d.memberUids.size() <= 300 && d.ownerUid in d.memberUids;
+      }
+
+      allow get, list: if isReader() || isAdmin();
+      allow create: if signedIn()
+        && validSet(request.resource.data)
+        && request.resource.data.ownerUid == uid();
+      allow update: if validSet(request.resource.data)
+        && request.resource.data.ownerUid == resource.data.ownerUid
+        && ((signedIn() && resource.data.ownerUid == uid()) || isAdmin()
+          || (isReader() && changed().hasOnly(['name', 'data', 'updatedAt'])));
       allow delete: if isReader() || isAdmin();
     }
 

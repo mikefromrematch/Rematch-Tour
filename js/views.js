@@ -352,6 +352,7 @@
     const n = Setlist.count(day.setlist);
     return `<span class="small muted" id="sl-count">${n} song${n === 1 ? '' : 's'}</span>`;
   }
+  // day: a show day, or a saved setlist ({ id, name, setlist, saved: true }).
   function setlistSection(day) {
     let n = 0;
     const rows = day.setlist.map((x, i) => {
@@ -369,7 +370,8 @@
     const songs = window.Songs && Songs.ready ? Songs.list : [];
     const inSet = Setlist.titles(day.setlist);
     const signedOut = window.Cloud && Cloud.state !== 'off' && Cloud.state !== 'signed-in';
-    const others = Store.days().some((d) => d.id !== day.id && d.type === 'show' && d.setlist.length);
+    const others = !day.saved && Store.ownTours().some((t) => t.days.some((d) => d.id !== day.id && d.type === 'show' && d.setlist.length));
+    const sets = !day.saved && window.SavedSets && SavedSets.ready;
     return `
       <div class="sl-list">${rows || '<p class="muted small">No songs yet. Tap a song below or type one.</p>'}</div>
       <div class="sl-add">
@@ -384,7 +386,9 @@
       ${signedOut ? '<p class="small muted">Sign in to keep a song list you can tap to add.</p>' : ''}
       <div class="sl-foot">
         ${window.Cloud && Cloud.state === 'signed-in' ? '<a class="small" href="#/songs">Edit songs →</a>' : '<span></span>'}
+        ${sets && SavedSets.list.length ? '<button class="btn btn-sm" data-act="sl-use">Use a saved setlist</button>' : ''}
         ${others ? '<button class="btn btn-sm btn-ghost" data-act="sl-copy">Copy from another show</button>' : ''}
+        ${sets && day.setlist.length ? '<button class="btn btn-sm btn-ghost" data-act="sl-save">Save this as a setlist</button>' : ''}
       </div>
       <div id="sl-copy-host"></div>`;
   }
