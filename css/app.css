@@ -590,3 +590,10 @@ body.public-doc .brand { pointer-events: none; }
 .rd-edit-h { display: flex; gap: 6px; margin-bottom: 6px; }
 .rd-edit-h input { flex: 1; min-width: 0; font-weight: 600; }
 .rd-edit textarea { width: 100%; }
+
+/* "A new version is ready" */
+#update-bar {
+  position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(14px + env(safe-area-inset-bottom)); z-index: 900;
+  display: flex; align-items: center; gap: 12px; padding: 8px 8px 8px 14px; white-space: nowrap;
+  background: var(--panel-2); border: 1px solid var(--accent); border-radius: var(--radius); box-shadow: 0 6px 24px rgba(0,0,0,.6);
+}

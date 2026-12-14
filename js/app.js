@@ -1549,6 +1549,34 @@
   route();
 
   if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
-    navigator.serviceWorker.register('sw.js').catch(() => {});
+    // A new version takes over in the background. Just opened and untouched: switch to it right
+    // away. Otherwise offer it, so nothing half-typed is lost.
+    const sw = navigator.serviceWorker;
+    const opened = Date.now();
+    let touched = false;
+    let had = !!sw.controller;           // false on a first visit, when there's nothing to update
+    ['pointerdown', 'keydown', 'input'].forEach((t) => window.addEventListener(t, () => { touched = true; }, { capture: true, once: true }));
+    const switchOver = () => { Store.flush(); location.reload(); };
+    sw.addEventListener('controllerchange', () => {
+      if (!had) { had = true; return; }
+      if (!touched && Date.now() - opened < 15000) { switchOver(); return; }
+      if (document.getElementById('update-bar')) return;
+      const bar = document.createElement('div');
+      bar.id = 'update-bar';
+      bar.className = 'no-print';
+      bar.setAttribute('role', 'status');
+      bar.innerHTML = '<span>A new version is ready.</span><button type="button" class="btn btn-sm btn-primary">Refresh</button>';
+      bar.querySelector('button').addEventListener('click', switchOver);
+      document.body.append(bar);
+    });
+    sw.register('sw.js').then((reg) => {
+      // An app left open (or reopened from the home screen) doesn't reload, so look when it comes back.
+      let looked = Date.now();
+      document.addEventListener('visibilitychange', () => {
+        if (document.hidden || Date.now() - looked < 10 * 60000) return;
+        looked = Date.now();
+        reg.update().catch(() => {});
+      });
+    }).catch(() => {});
   }
 })();

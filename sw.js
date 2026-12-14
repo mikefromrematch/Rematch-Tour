@@ -1,5 +1,5 @@
 /* Offline support: serve the app shell from cache, refresh it in the background. */
-const CACHE = 'rematch-tour-v26';
+const CACHE = 'rematch-tour-v27';
 const SHELL = [
   './', 'index.html', 'manifest.webmanifest',
   'css/app.css', 'css/print.css',
@@ -9,7 +9,14 @@ const SHELL = [
 ];
 
 self.addEventListener('install', (e) => {
-  e.waitUntil(caches.open(CACHE).then((c) => Promise.allSettled(SHELL.map((u) => c.add(u)))).then(() => self.skipWaiting()));
+  // cache: 'reload' skips the browser's own copies: GitHub Pages lets it keep files for 10 minutes,
+  // and saving those here would put the old version back. Our own files are all or nothing, so a
+  // half-finished download never replaces a working version.
+  const own = SHELL.filter((u) => !u.startsWith('http'));
+  const other = SHELL.filter((u) => u.startsWith('http'));
+  e.waitUntil(caches.open(CACHE)
+    .then((c) => Promise.all([c.addAll(own.map((u) => new Request(u, { cache: 'reload' }))), Promise.allSettled(other.map((u) => c.add(u)))]))
+    .then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', (e) => {
@@ -24,7 +31,8 @@ self.addEventListener('fetch', (e) => {
   e.respondWith(
     caches.open(CACHE).then(async (cache) => {
       const hit = await cache.match(e.request, { ignoreSearch: url.origin === location.origin });
-      const net = fetch(e.request).then((res) => { if (res.ok) cache.put(e.request, res.clone()); return res; }).catch(() => hit);
+      // 'no-cache' asks the server whether our file changed instead of trusting a 10-minute-old copy.
+      const net = fetch(e.request, url.origin === location.origin ? { cache: 'no-cache' } : {}).then((res) => { if (res.ok) cache.put(e.request, res.clone()); return res; }).catch(() => hit);
       return hit || net;
     })
   );

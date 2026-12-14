@@ -33,7 +33,7 @@ A static web app with **no build step and no npm for the web app**. Plain classi
 | `js/tourbook.js` | `TourBook`: printable booklet at `#/print-book` (cover, at a glance, contacts, lodging, day sheets). Works on trimmed copies of days, so unticked things are off the day sheets too. Never settlement or expenses |
 | `js/views.js`, `js/liveviews.js` | HTML string renderers (escape everything with `e()`) |
 | `js/app.js` | Hash router + event delegation. Day inputs use `data-bind="path"` and write straight into the day object. `rerenderSection(name)` re-renders one card and keeps focus |
-| `sw.js` | Offline cache. **Bump `CACHE` (`rematch-tour-vN`) and add new JS files to `SHELL`** when shipping |
+| `sw.js` | Offline cache. **Bump `CACHE` (`rematch-tour-vN`) and add new JS files to `SHELL`** when shipping. Installs fetch with `cache: 'reload'` (Pages allows 10-minute-old copies); the page reloads itself if just opened, else shows a Refresh bar (end of `app.js`) |
 | `desktop/` | Electron wrapper. Since 1.7 it **loads https://tm.rematchtheband.com** (so web pushes reach the desktop app and App Check works); the copy made by `scripts/copy-web.js` is only a fallback for a first launch with no connection. `preload.js` moves data from the old file:// app once (flag `moved-to-site.json` in userData). `RT_USER_DATA` / `RT_SITE` env vars point tests at a throwaway profile / another site. Bump `version` in `desktop/package.json` only when `main.js`/`preload.js` change |
 | `firestore.rules` | Security rules. **Publishing is manual** in the Firebase console (Firestore → Rules); keep this file and the console in sync |
 
