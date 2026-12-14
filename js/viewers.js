@@ -39,7 +39,8 @@
     if (managed.has(t.id) || Date.now() - (refused.get(t.id) || 0) < 60000) return;
     const v = { unsub: null, ready: false, exists: false, opts: Object.assign({}, DEFAULT_OPTS), uids: [], people: {}, invites: [], data: '' };
     managed.set(t.id, v);
-    v.unsub = fs().onSnapshot(ref(t.id), (doc) => {
+    // Metadata changes too: with "no viewers yet" remembered from last time, the server agreeing is only that.
+    v.unsub = fs().onSnapshot(ref(t.id), { includeMetadataChanges: true }, (doc) => {
       if (managed.get(t.id) !== v) return;
       if (!doc.exists() && doc.metadata.fromCache) return;
       const d = doc.exists() ? doc.data() : {};
