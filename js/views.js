@@ -616,6 +616,7 @@
     const me = Cloud.user.uid;
     const owner = t.role === 'owner' || Cloud.isAdmin();
     const canInvite = owner || !!(t.members && t.members[me]); // editors can invite too (rules allow it)
+    const known = canInvite ? Cloud.knownPeople(t) : [];
     const members = Object.entries(t.members || {}).sort((a, b) => (a[1].role === 'owner' ? -1 : 1) - (b[1].role === 'owner' ? -1 : 1));
     return `<section class="card" id="members-card">
       <div class="card-h"><h2>Band &amp; Crew</h2><span class="muted small">${e(t.name)}</span></div>
@@ -635,6 +636,17 @@
           ${canInvite ? `<button class="x" data-act="cancel-invite" data-email="${e(em)}" title="Cancel invite">×</button>` : ''}
         </div>`).join('')}
       </div>
+      ${known.length ? `
+      <div class="sub-h">Add from your tours</div>
+      <div class="member-list">
+        ${known.map((p) => `
+        <div class="member is-known">
+          ${Profiles.avatar(p.uid, p.name || p.email)}
+          <div class="member-main"><strong>${e(p.name || p.email)}</strong>${p.name && p.email ? `<div class="small muted">${e(p.email)}</div>` : ''}</div>
+          <button class="btn btn-sm" data-act="add-member" data-uid="${e(p.uid)}" aria-label="Add ${e(p.name || p.email)}">Add</button>
+        </div>`).join('')}
+      </div>
+      <div class="sub-h">Someone new</div>` : ''}
       ${canInvite ? `
       <form class="inline-form" data-form="invite">
         <input name="email" type="email" placeholder="Bandmate's email" required autocomplete="off">

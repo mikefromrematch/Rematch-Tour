@@ -497,6 +497,33 @@
     if (already) throw new Error('They are already on this tour.');
     await Cloud.f.fs.updateDoc(tourRef(t), { invites: Cloud.f.fs.arrayUnion(email) });
   }
+  // The rules let only the owner (or admin) change who's on a tour; editors can only invite.
+  const managesMembers = (t) => t.role === 'owner' || isAdmin();
+
+  // People on my other tours who aren't on this one or invited to it yet: [{ uid, name, email }].
+  function knownPeople(t) {
+    const here = new Set([Cloud.user.uid, ...Object.keys(t.members || {})]);
+    const invited = new Set((t.invites || []).map((x) => x.toLowerCase()));
+    const found = new Map();
+    Store.ownTours().filter((x) => x.cloud && !x.admin && x.id !== t.id).forEach((x) => {
+      Object.entries(x.members || {}).forEach(([uid, m]) => {
+        const p = found.get(uid) || { uid, name: '', email: '' };
+        found.set(uid, { uid, name: p.name || m.name || '', email: p.email || m.email || '' });
+      });
+    });
+    return [...found.values()]
+      .filter((p) => !here.has(p.uid) && (p.name || p.email) && !invited.has(p.email.toLowerCase()) && (p.email || managesMembers(t)))
+      .sort((a, b) => (a.name || a.email).localeCompare(b.name || b.email, undefined, { sensitivity: 'base' }));
+  }
+  // Resolves to 'added', or 'invited' when I can only invite.
+  async function addPerson(t, uid) {
+    const p = knownPeople(t).find((x) => x.uid === uid);
+    if (!p) throw new Error('They are already on this tour.');
+    if (!managesMembers(t)) { await invite(t, p.email); return 'invited'; }
+    const { fs } = Cloud.f;
+    await fs.updateDoc(tourRef(t), { memberUids: fs.arrayUnion(uid), [`members.${uid}`]: { role: 'editor', email: p.email, name: p.name } });
+    return 'added';
+  }
   async function cancelInvite(t, email) {
     await Cloud.f.fs.updateDoc(tourRef(t), { invites: Cloud.f.fs.arrayRemove(email) });
   }
@@ -578,7 +605,7 @@
     isAdmin, bandUids, listAllTours, openAsAdmin, closeAdminTour,
     isElectron,
     boot, signInGoogle, signUpEmail, signInEmail, resetPassword, resendVerification, refreshVerified, signOut,
-    uploadTour, invite, cancelInvite, removeMember, leaveTour, deleteTourCloud, friendly,
+    uploadTour, invite, knownPeople, addPerson, cancelInvite, removeMember, leaveTour, deleteTourCloud, friendly,
     syncNow: () => schedulePush(0),
     toursReady: () => sync.toursLoaded,
   });

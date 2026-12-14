@@ -1389,6 +1389,17 @@
           .catch((e) => { b.disabled = false; U.toast(/permission/.test(e.code || '') ? "This tour is already in someone else's account. Ask them to invite you." : Cloud.friendly(e)); ctx.keepScroll = true; route(); });
         break;
       }
+      case 'add-member': {
+        const t = Store.tour();
+        const p = Cloud.knownPeople(t).find((x) => x.uid === b.dataset.uid);
+        if (!p) break;
+        const who = p.name || p.email;
+        b.disabled = true;
+        Cloud.addPerson(t, p.uid)
+          .then((how) => U.toast(how === 'added' ? `${who} is on "${t.name}"` : `Invited ${who}. They join the next time they open the app.`))
+          .catch((x) => { b.disabled = false; U.toast(x.code ? Cloud.friendly(x) : x.message); });
+        break;
+      }
       case 'remove-member': {
         const t = Store.tour();
         const m = (t.members || {})[b.dataset.uid];
