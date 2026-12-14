@@ -4,6 +4,7 @@
   const link = (p) => Views.link(p);
 
   const OPT_LABELS = [
+    ['setlist', 'Setlist'],
     ['contacts', 'Day-of-show contacts (names, phones, emails)'],
     ['notes', 'Notes'],
     ['lodging', 'Lodging'],
@@ -11,10 +12,12 @@
     ['expenses', 'Expenses'],
     ['guests', 'Guest list'],
   ];
-  const DEFAULT_OPTS = { contacts: true, notes: true, lodging: true, confirmation: false, expenses: false, guests: false };
+  const DEFAULT_OPTS = { setlist: true, contacts: true, notes: true, lodging: true, confirmation: false, expenses: false, guests: false };
 
   function opts(tour) {
-    return Object.assign({}, DEFAULT_OPTS, Store.ownSettings().shareOpts || {}, tour.live ? tour.live.opts : {});
+    // A live link shows exactly what it sends: an option added since it was made is off until ticked.
+    if (tour.live) return tour.live.opts || {};
+    return Object.assign({}, DEFAULT_OPTS, Store.ownSettings().shareOpts || {});
   }
 
   function ago(ms) {
@@ -46,7 +49,7 @@
     if (!tour.live) {
       return `<section class="card share-panel">
         <div class="card-h"><h2>Share Tour</h2><button class="x-close" data-act="toggle-share" aria-label="Close">×</button></div>
-        <p class="muted">Create a live link for <strong>${e(tour.name)}</strong>. Anyone you send it to sees the dates, times, set times, venues and directions, and the page updates as soon as you change something. They can't edit anything.</p>
+        <p class="muted">Create a live link for <strong>${e(tour.name)}</strong>. Anyone you send it to sees the dates, times, set times, venues, directions and weather, and the page updates as soon as you change something. They can't edit anything.</p>
         <div class="sub-h">Also include</div>
         <div class="chk-list">${checks}</div>
         <div class="btn-row"><button class="btn btn-primary" data-act="live-start">Create live link</button></div>
@@ -122,6 +125,14 @@
       <li class="${s.us ? 'tl-set-us' : ''}"><span class="tl-time">${e(U.fmtTime(s.start)) || '—'}</span>
       <span class="tl-label">${e(s.band || 'TBA')}${s.end ? `<span class="muted">– ${e(U.fmtTime(s.end))}</span>` : ''}</span></li>`).join('')}</ol>` : '';
 
+    let n = 0;
+    const setlistBody = d.type === 'show' && d.setlist.length ? `<ol class="sl-view">${d.setlist.map((x) => (
+      x.encore ? '<li class="sl-row sl-encore"><span class="sl-enc">Encore</span></li>'
+        : x.break ? `<li class="sl-row sl-break"><span class="sl-n"></span><em>${e(x.title)}</em></li>`
+          : `<li class="sl-row"><span class="sl-n">${++n}</span> <span class="sl-title">${e(x.title)}</span></li>`)).join('')}</ol>` : '';
+    const weatherBody = d.date >= U.today() && ShowDay.hasPlace(d)
+      ? `<div id="weather-box">${ShowDay.weatherHTML(d, ShowDay.cachedWeather(d))}</div>` : '';
+
     const contactsBody = d.contacts.length ? `<div class="list">${d.contacts.map((c) => `
       <div class="contact-card">
         <div><span class="muted small">${e(c.role)}</span><div><strong>${e(c.name)}</strong></div>
@@ -176,12 +187,14 @@
       <div class="col">
         ${card('Running Order', Views.timelineHTML(DaySheet.timeline(d)))}
         ${card('Set Times', setsBody)}
+        ${card('Setlist', setlistBody)}
         ${card('Day of Show Contacts', contactsBody)}
         ${card('Expenses', expBody)}
       </div>
       <div class="col">
         ${card('Venue', venueBody)}
         ${hasPlace ? `<section class="card"><div class="card-h"><h2>Directions</h2></div><div data-section="travel">${Views.travelSection(d)}</div></section>` : ''}
+        ${card('Weather', weatherBody)}
         ${card('Lodging', hotelBody)}
         ${card('Notes', d.notes ? `<div class="notes-view">${e(d.notes)}</div>` : '')}
       </div>

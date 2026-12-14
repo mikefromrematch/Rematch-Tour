@@ -299,7 +299,7 @@
   window.ShowDay = {
     DEFAULT_CHECKLIST, defaultChecklist, checklistProgress, advanceRecipients, advanceEmail,
     DEALS, settle, settlementSummary, tourPnL,
-    weather, weatherHTML, weatherLine, cachedWeather,
+    weather, hasPlace: (day) => !!placeFor(day), weatherHTML, weatherLine, cachedWeather,
     readReceipt, guestCount, guestMessage,
   };
 })();

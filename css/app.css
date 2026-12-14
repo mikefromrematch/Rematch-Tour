@@ -291,7 +291,7 @@ textarea { resize: vertical; line-height: 1.5; }
 .dot-red { background: #ff6b5e; }
 code { background: #222; padding: 1px 5px; border-radius: 4px; font-size: 13px; }
 
-body.viewer [data-nav="expenses"], body.viewer [data-nav="tours"] { display: none; }
+body.viewer .mainnav a:not([data-nav="overview"]):not([data-nav="today"]) { display: none; }
 .viewer-banner {
   display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin-bottom: 14px;
   padding: 9px 12px; border-radius: 8px; background: #0f2a1d; border: 1px solid #1f5c3c; font-size: 13.5px;
@@ -548,6 +548,9 @@ body.public-doc .brand { pointer-events: none; }
 .sl-btn.x:hover { color: #ff8a80; border-color: #4a1f1c; }
 .sl-add { display: flex; gap: 8px; margin-bottom: 10px; }
 .sl-add .btn { flex: none; }
+.sl-view { list-style: none; margin: 0; padding: 0; }
+.sl-view .sl-row { min-height: 36px; }
+.sl-view em { color: #ffb86b; overflow-wrap: anywhere; min-width: 0; }
 .sl-break .sl-n { color: #ffb86b; font-size: 12px; }
 .sl-break-in { flex: 1; min-width: 0; font-style: italic; color: #ffb86b; background: transparent; border: 1px dashed #5a4630; border-radius: 8px; padding: 8px 10px; }
 .sl-break-in:focus { border-style: solid; border-color: #ffb86b; outline: none; }

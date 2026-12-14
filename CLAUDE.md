@@ -13,7 +13,7 @@ A static web app with **no build step and no npm for the web app**. Plain classi
 |---|---|
 | `js/util.js` | `U`: dates as `YYYY-MM-DD` strings (local, never `Date` math across time zones), times as `HH:MM`, money, escaping (`U.esc`), hashing helpers |
 | `js/store.js` | `Store`: all data in `localStorage['rematch-tour-v1']`. `blankDay()`/`normalizeDay()` define the day shape: **add new fields there**. `Store.save()` debounces; `onPersist` listeners drive cloud and live-link sync. A shared/viewer overlay (`setShared`) is read-only |
-| `js/share.js` | What a shared tour includes (`Share.payload`). Strips settlement and checklist; guests are opt-in |
+| `js/share.js` | What a shared tour includes (`Share.payload`). Strips settlement and checklist; guests are opt-in, setlists are a checkbox (on for new links; links made before it stay off until ticked). Weather on a shared link is fetched by the viewer, not stored |
 | `js/firebase-config.js` | Firebase web config (public by design; see Security) and `ADMIN_EMAILS` |
 | `js/live.js` | `Live`: Firebase init (SDK 12.6.0 loaded with dynamic `import()` from gstatic, persistent Firestore cache), anonymous auth for links, live share links (`liveTours/{id}`) |
 | `js/cloud.js` | `Cloud`: accounts (Google + email/password; email only in Electron), two-way sync of tours (`tours/{id}` + `tours/{id}/days/{dayId}` with day JSON in `data`), invites, admin "All tours" |

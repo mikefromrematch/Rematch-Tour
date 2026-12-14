@@ -98,7 +98,7 @@
     ctx.saved = null;
     setNavLinks();
     document.body.classList.toggle('print-mode', view === 'print' || view === 'print-all' || view === 'setlist');
-    U.$$('[data-nav]').forEach((a) => a.classList.toggle('active', a.dataset.nav === (view === 'day' ? 'overview' : view === 'setlists' ? 'songs' : view)));
+    navActive(view === 'day' ? 'overview' : view === 'setlists' ? 'songs' : view);
 
     if (inViewer && !Store.isShared()) {
       const msgs = {
@@ -117,6 +117,7 @@
       const d = Store.day(id);
       if (!d) { location.replace(Views.link('/')); return; }
       ctx.day = d;
+      if (d.date === (todayDay() || {}).date) navActive('today');
       app.innerHTML = inViewer ? LiveViews.viewerDay(d, viewer.meta) : Views.day(d);
       drawVenueMemory();
       renderSlPanel();
@@ -124,7 +125,8 @@
       if (ctx.toolsDay !== d.id) { ctx.advMailOpen = false; ctx.guestMailOpen = false; ctx.toolsDay = d.id; }
       if (!inViewer && ctx.advance) renderAdvance();
       mountDayMap(d);
-      if (!inViewer) { mountWeather(d); if (ctx.advMailOpen) renderAdvMail(); if (ctx.guestMailOpen) renderGuestMail(); }
+      mountWeather(d);
+      if (!inViewer) { if (ctx.advMailOpen) renderAdvMail(); if (ctx.guestMailOpen) renderGuestMail(); }
     } else if (view === 'expenses') {
       app.innerHTML = Views.expenses();
     } else if (view === 'docs') {
@@ -175,10 +177,19 @@
     window.scrollTo(0, keep ? scroll : 0);
   }
 
-  function goToday() {
+  function navActive(name) {
+    U.$$('[data-nav]').forEach((a) => a.classList.toggle('active', a.dataset.nav === name));
+  }
+
+  // The day the Today link opens: today's, else the next one coming up.
+  function todayDay() {
     const days = Store.days();
     const t = U.today();
-    const d = days.find((x) => x.date === t) || days.find((x) => x.date > t);
+    return days.find((x) => x.date === t) || days.find((x) => x.date > t);
+  }
+  function goToday() {
+    const days = Store.days();
+    const d = todayDay();
     if (d) location.replace(Views.link('/day/' + d.id));
     else { U.toast(days.length ? 'No dates today or coming up' : 'Add some dates first'); location.replace(Views.link('/')); }
   }

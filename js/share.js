@@ -18,10 +18,10 @@
     const days = tour.days.map((d) => {
       const x = JSON.parse(JSON.stringify(d));
       delete x.route;
-      ['schedule', 'sets', 'contacts', 'expenses'].forEach((k) => (x[k] || []).forEach((item) => { delete item.id; }));
+      ['schedule', 'sets', 'contacts', 'expenses', 'setlist'].forEach((k) => (x[k] || []).forEach((item) => { delete item.id; }));
       delete x.settlement;
       delete x.checklist;
-      delete x.setlist;               // can change until doors; not for venue/crew links
+      if (!opts.setlist || x.type !== 'show') delete x.setlist;
       if (!opts.guests) { x.guests = []; x.guestCap = ''; }
       if (!opts.contacts) x.contacts = [];
       if (!opts.expenses) x.expenses = [];
