@@ -13,20 +13,25 @@
   /* ---------- Live viewer state ---------- */
   const viewer = { id: null, unsub: null, meta: null, error: null, raw: null };
 
-  function enterViewer(id) {
-    if (viewer.id === id) return;
+  // kind: 'live' = a live link, 'view' = a tour I'm signed in to view (js/viewers.js).
+  function enterViewer(id, kind) {
+    if (viewer.id === id && Live.kind === kind) return;
     exitViewer();
     viewer.id = id;
     Live.viewing = id;
+    Live.kind = kind;
+    const mine = kind === 'view';
     document.body.classList.add('viewer');
+    document.body.classList.toggle('viewer-in', mine);
     // Show the last copy we saw right away (also covers no signal).
+    // Not for signed-in viewing: access can be taken away, and Firestore keeps its own copy offline.
     try {
-      const c = JSON.parse(localStorage.getItem('rematch-live:' + id));
+      const c = mine ? null : JSON.parse(localStorage.getItem('rematch-live:' + id));
       if (c && c.payload) { Store.setShared(c.payload); viewer.raw = JSON.stringify(c.payload); viewer.meta = { updatedAt: c.updatedAt }; }
     } catch (e) { /* ignore */ }
     if (!Live.configured()) { viewer.error = 'not-configured'; return; }
     const rerender = () => { if (viewer.id === id) { ctx.keepScroll = true; route(); } };
-    Live.subscribe(id, (res) => {
+    (mine ? Viewers.follow : Live.subscribe)(id, (res) => {
       if (viewer.id !== id) return;
       if (!res) {
         viewer.error = 'gone';
@@ -37,7 +42,7 @@
       viewer.error = null;
       viewer.meta = { updatedAt: res.updatedAt };
       const raw = JSON.stringify(res.payload);
-      try { localStorage.setItem('rematch-live:' + id, JSON.stringify({ payload: res.payload, updatedAt: res.updatedAt })); } catch (e) { /* ignore */ }
+      if (!mine) try { localStorage.setItem('rematch-live:' + id, JSON.stringify({ payload: res.payload, updatedAt: res.updatedAt })); } catch (e) { /* ignore */ }
       if (raw === viewer.raw && Store.isShared()) {
         const el = document.getElementById('viewer-updated');
         if (el) el.textContent = 'updated ' + LiveViews.ago(res.updatedAt);
@@ -46,11 +51,11 @@
       viewer.raw = raw;
       Store.setShared(res.payload);
       rerender();
-    }, () => {
+    }, (err) => {
       if (viewer.id !== id || Store.isShared()) return;
-      viewer.error = 'offline';
+      viewer.error = err && err.code === 'signed-out' ? 'signed-out' : 'offline';
       rerender();
-    }).then((unsub) => { if (viewer.id === id) viewer.unsub = unsub; else unsub(); })
+    }).then((unsub) => { if (viewer.id === id && Live.kind === kind) viewer.unsub = unsub; else unsub(); })
       .catch(() => { if (!Store.isShared()) { viewer.error = 'offline'; rerender(); } });
   }
 
@@ -60,7 +65,7 @@
     Object.assign(viewer, { id: null, unsub: null, meta: null, error: null, raw: null });
     Live.viewing = null;
     Store.clearShared();
-    document.body.classList.remove('viewer');
+    document.body.classList.remove('viewer', 'viewer-in');
   }
 
   function setNavLinks() {
@@ -73,8 +78,8 @@
   function route() {
     const parts = location.hash.replace(/^#\/?/, '').split('/');
     let view, id;
-    if (parts[0] === 'live' && parts[1]) {
-      enterViewer(parts[1]);
+    if ((parts[0] === 'live' || parts[0] === 'view') && parts[1]) {
+      enterViewer(parts[1], parts[0]);
       view = parts[2] || 'overview';
       id = parts[3];
     } else {
@@ -102,7 +107,10 @@
 
     if (inViewer && !Store.isShared()) {
       const msgs = {
-        gone: ['Link turned off', 'This tour is no longer being shared. Ask the band for a new link.'],
+        gone: Live.kind === 'view'
+          ? ['Not available', 'This tour is no longer shared with you. <a href="#/tours">See your tours</a>']
+          : ['Link turned off', 'This tour is no longer being shared. Ask the band for a new link.'],
+        'signed-out': ['Sign in to see this tour', '<a class="btn btn-primary" href="#/account">Sign in</a>'],
         'not-configured': ['Not set up yet', "Live sharing isn't set up on this site yet."],
         offline: ["Can't load the tour", 'Check your connection and try again.'],
       };
@@ -255,6 +263,8 @@
     const d = ev.detail;
     if (d.type === 'auth') {
       setAccountNav();
+      // Signed in or out while looking at a tour I can view: start over.
+      if (Live.viewing && Live.kind === 'view' && (viewer.error === 'signed-out') === (Cloud.state === 'signed-in')) { exitViewer(); route(); return; }
       if (['account', 'tours', 'admin', 'docs', 'songs', 'setlists'].includes(ctx.view)) cloudRerender();
     } else if (d.type === 'change') {
       if (ctx.view === 'day' && ctx.day && d.dayIds && d.tourId && !d.dayIds.includes(ctx.day.id) && !d.tours) {
@@ -268,6 +278,7 @@
     }
   });
 
+  window.addEventListener('viewers', () => { if (ctx.view === 'tours' || (ctx.view === 'overview' && !Live.viewing && !Store.days().length)) cloudRerender(); });
   window.addEventListener('docs', () => { if (ctx.view === 'docs') cloudRerender(); });
   window.addEventListener('songs', () => { if ((ctx.view === 'day' && ctx.day) || ctx.saved) rerenderSection('setlist'); });
   window.addEventListener('savedsets', (ev) => {
@@ -1089,6 +1100,12 @@
       Store.save(true);
       return;
     }
+    if (t.dataset.viewopt) {
+      const o = {};
+      U.$$('[data-viewopt]', app).forEach((c) => { o[c.dataset.viewopt] = c.checked; });
+      Viewers.setOpts(Store.tour(), o).then(() => U.toast('Updated what viewers see')).catch((x) => U.toast(x.code ? Cloud.friendly(x) : x.message));
+      return;
+    }
     const isDay = writeBind(t);
     if (!isDay) return;
     const p = t.dataset.bind;
@@ -1183,10 +1200,11 @@
     if (kind === 'invite') {
       const t = Store.tour();
       const email = data.email.trim().toLowerCase();
-      Cloud.invite(t, email).then(() => {
+      const role = data.role === 'viewer' ? 'viewer' : 'editor';
+      (role === 'viewer' ? Viewers : Cloud).invite(t, email).then(() => {
         U.toast('Invited');
         const note = document.getElementById('invite-note');
-        if (note) note.innerHTML = Views.inviteNote(email);
+        if (note) note.innerHTML = Views.inviteNote(email, role);
         f.reset();
       }).catch((e) => U.toast(e.code ? Cloud.friendly(e) : e.message));
     }
@@ -1356,7 +1374,7 @@
         const t = Store.tours().find((x) => x.id === b.dataset.id);
         if (!t) break;
         if (t.cloud) {
-          const others = Object.keys(t.members || {}).length - 1;
+          const others = Object.keys(t.members || {}).length - 1 + ((Viewers.of(t.id) || { uids: [] }).uids.length);
           if (confirm(`Delete "${t.name}" and all ${t.days.length} dates from your account${others > 0 ? ` and for the ${others} other ${others === 1 ? 'person' : 'people'} on it` : ''}? This can't be undone. Export a backup first if unsure.`)) {
             Cloud.deleteTourCloud(t).then(() => { U.toast('Tour deleted'); route(); }).catch((e) => U.toast(Cloud.friendly(e)));
           }
@@ -1398,6 +1416,33 @@
         Cloud.addPerson(t, p.uid)
           .then((how) => U.toast(how === 'added' ? `${who} is on "${t.name}"` : `Invited ${who}. They join the next time they open the app.`))
           .catch((x) => { b.disabled = false; U.toast(x.code ? Cloud.friendly(x) : x.message); });
+        break;
+      }
+      case 'add-viewer': {
+        const t = Store.tour();
+        const p = Cloud.knownPeople(t).find((x) => x.uid === b.dataset.uid);
+        if (!p) break;
+        b.disabled = true;
+        Viewers.add(t, p).then(() => U.toast(`${p.name || p.email} can now see "${t.name}"`))
+          .catch((x) => { b.disabled = false; U.toast(x.code ? Cloud.friendly(x) : x.message); });
+        break;
+      }
+      case 'remove-viewer': {
+        const t = Store.tour();
+        const m = (Viewers.of(t.id) || { people: {} }).people[b.dataset.uid] || {};
+        if (confirm(`Remove ${m.name || m.email || 'this viewer'} from "${t.name}"? They won't be able to see it anymore.`)) {
+          Viewers.remove(t.id, b.dataset.uid).then(() => U.toast('Removed')).catch((x) => U.toast(Cloud.friendly(x)));
+        }
+        break;
+      }
+      case 'cancel-view-invite':
+        Viewers.cancelInvite(Store.tour().id, b.dataset.email).then(() => U.toast('Invite cancelled')).catch((x) => U.toast(Cloud.friendly(x)));
+        break;
+      case 'view-leave': {
+        const x = Viewers.list.find((y) => y.id === b.dataset.id);
+        if (x && confirm(`Leave "${x.name}"? You won't see it anymore unless someone adds you again.`)) {
+          Viewers.leave(x.id).then(() => U.toast('You left the tour')).catch((y) => U.toast(Cloud.friendly(y)));
+        }
         break;
       }
       case 'remove-member': {

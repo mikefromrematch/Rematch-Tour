@@ -191,7 +191,8 @@
     appCheckReady: () => appCheckReady || Promise.resolve(null),
     init,
     hash,
-    viewing: null,      // id of the live tour being viewed (viewer mode), else null
+    viewing: null,      // id of the tour being viewed (viewer mode), else null
+    kind: 'live',       // 'live' = a live link, 'view' = a tour I'm a viewer on
     status,
     configured, start, stop, subscribe, linkFor, friendlyError,
     syncNow: syncAll,

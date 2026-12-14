@@ -490,11 +490,21 @@
 
   const tourRef = (t) => Cloud.f.fs.doc(Cloud.f.db, 'tours', t.id);
 
-  async function invite(t, email) {
+  // A tidy email for an invite, or an error saying why not.
+  function checkInvite(t, email) {
     email = String(email || '').trim().toLowerCase();
     if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) throw new Error("That email address doesn't look right.");
     const already = Object.values(t.members || {}).some((m) => m.email === email);
     if (already) throw new Error('They are already on this tour.');
+    if ((t.invites || []).includes(email)) throw new Error('They are already invited to this tour.');
+    const v = window.Viewers && Viewers.of(t.id);
+    if (v && (v.invites.includes(email) || Object.values(v.people).some((m) => String(m.email).toLowerCase() === email))) {
+      throw new Error('They are already a viewer on this tour. Remove them first to change that.');
+    }
+    return email;
+  }
+  async function invite(t, email) {
+    email = checkInvite(t, email);
     await Cloud.f.fs.updateDoc(tourRef(t), { invites: Cloud.f.fs.arrayUnion(email) });
   }
   // The rules let only the owner (or admin) change who's on a tour; editors can only invite.
@@ -502,11 +512,12 @@
 
   // People on my other tours who aren't on this one or invited to it yet: [{ uid, name, email }].
   function knownPeople(t) {
-    const here = new Set([Cloud.user.uid, ...Object.keys(t.members || {})]);
-    const invited = new Set((t.invites || []).map((x) => x.toLowerCase()));
+    const viewers = (id) => (window.Viewers && Viewers.of(id)) || { uids: [], people: {}, invites: [] };
+    const here = new Set([Cloud.user.uid, ...Object.keys(t.members || {}), ...viewers(t.id).uids]);
+    const invited = new Set([...(t.invites || []), ...viewers(t.id).invites].map((x) => x.toLowerCase()));
     const found = new Map();
     Store.ownTours().filter((x) => x.cloud && !x.admin && x.id !== t.id).forEach((x) => {
-      Object.entries(x.members || {}).forEach(([uid, m]) => {
+      [...Object.entries(x.members || {}), ...Object.entries(viewers(x.id).people)].forEach(([uid, m]) => {
         const p = found.get(uid) || { uid, name: '', email: '' };
         found.set(uid, { uid, name: p.name || m.name || '', email: p.email || m.email || '' });
       });
@@ -543,6 +554,7 @@
     const days = await fs.getDocs(fs.collection(db, 'tours', t.id, 'days'));
     await Promise.all(days.docs.map((d) => fs.deleteDoc(d.ref)));
     if (t.live) await fs.deleteDoc(fs.doc(db, 'liveTours', t.live.id)).catch(() => {});
+    await fs.deleteDoc(fs.doc(db, 'tourViews', t.id)).catch(() => {}); // before the tour: the rules check who's on it
     await fs.deleteDoc(tourRef(t));
     Store.removeTourLocal(t.id);
     emit('change', { tours: true });
@@ -605,9 +617,10 @@
     isAdmin, bandUids, listAllTours, openAsAdmin, closeAdminTour,
     isElectron,
     boot, signInGoogle, signUpEmail, signInEmail, resetPassword, resendVerification, refreshVerified, signOut,
-    uploadTour, invite, knownPeople, addPerson, cancelInvite, removeMember, leaveTour, deleteTourCloud, friendly,
+    uploadTour, invite, checkInvite, knownPeople, addPerson, cancelInvite, removeMember, leaveTour, deleteTourCloud, friendly,
     syncNow: () => schedulePush(0),
     toursReady: () => sync.toursLoaded,
+    daysReady: (id) => !!(sync.days[id] && sync.days[id].ready),
   });
   window.Cloud = Cloud;
 

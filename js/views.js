@@ -2,7 +2,7 @@
 (function () {
   const e = U.esc;
   // Internal links: inside a live view they stay under #/live/<id>.
-  const link = (path) => (window.Live && Live.viewing ? `#/live/${Live.viewing}${path}` : `#${path}`);
+  const link = (path) => (window.Live && Live.viewing ? `#/${Live.kind}/${Live.viewing}${path}` : `#${path}`);
 
   const CATEGORIES = ['Gas', 'Food', 'Lodging', 'Tolls', 'Parking', 'Van / Repairs', 'Gear', 'Merch', 'Supplies', 'Other'];
   const ROLES = ['Promoter', 'Venue Manager', 'Production Manager', 'FOH Engineer', 'Monitor Engineer', 'Hospitality', 'Box Office', 'Merch', 'Security', 'Booking Agent', 'Tour Manager'];
@@ -60,6 +60,7 @@
     const rows = days.map((d, i) => dayRow(d, i, today)).join('');
 
     return `
+    ${!days.length && Viewers.list.length ? `<section class="card"><div class="card-h"><h2>Tours you can see</h2></div><div class="tour-list">${viewOnly()}</div></section>` : ''}
     <section class="hero">
       <div class="hero-top">
         <input class="hero-title" data-tbind="name" value="${e(tour.name)}" aria-label="Tour name">
@@ -617,6 +618,8 @@
     const owner = t.role === 'owner' || Cloud.isAdmin();
     const canInvite = owner || !!(t.members && t.members[me]); // editors can invite too (rules allow it)
     const known = canInvite ? Cloud.knownPeople(t) : [];
+    const canView = canInvite && Viewers.canManage(t);
+    const v = Viewers.of(t.id) || { uids: [], people: {}, invites: [] };
     const members = Object.entries(t.members || {}).sort((a, b) => (a[1].role === 'owner' ? -1 : 1) - (b[1].role === 'owner' ? -1 : 1));
     return `<section class="card" id="members-card">
       <div class="card-h"><h2>Band &amp; Crew</h2><span class="muted small">${e(t.name)}</span></div>
@@ -635,6 +638,20 @@
           <span class="badge badge-travel">Invited</span>
           ${canInvite ? `<button class="x" data-act="cancel-invite" data-email="${e(em)}" title="Cancel invite">×</button>` : ''}
         </div>`).join('')}
+        ${v.uids.map((uid) => { const m = v.people[uid] || {}; return `
+        <div class="member is-viewer">
+          ${Profiles.avatar(uid, m.name || m.email)}
+          <div class="member-main"><strong>${e(m.name || m.email || 'Viewer')}</strong>${m.name && m.email ? `<div class="small muted">${e(m.email)}</div>` : ''}</div>
+          <span class="badge badge-off">Viewer</span>
+          ${canView ? `<button class="x" data-act="remove-viewer" data-uid="${e(uid)}" title="Remove">×</button>` : ''}
+        </div>`; }).join('')}
+        ${v.invites.map((em) => `
+        <div class="member is-invite">
+          <div class="avatar">✉</div>
+          <div class="member-main"><strong>${e(em)}</strong><div class="small muted">Invited to view · joins when they sign in with this email</div></div>
+          <span class="badge badge-travel">Invited</span>
+          ${canView ? `<button class="x" data-act="cancel-view-invite" data-email="${e(em)}" title="Cancel invite">×</button>` : ''}
+        </div>`).join('')}
       </div>
       ${known.length ? `
       <div class="sub-h">Add from your tours</div>
@@ -643,26 +660,32 @@
         <div class="member is-known">
           ${Profiles.avatar(p.uid, p.name || p.email)}
           <div class="member-main"><strong>${e(p.name || p.email)}</strong>${p.name && p.email ? `<div class="small muted">${e(p.email)}</div>` : ''}</div>
-          <button class="btn btn-sm" data-act="add-member" data-uid="${e(p.uid)}" aria-label="Add ${e(p.name || p.email)}">Add</button>
+          <button class="btn btn-sm" data-act="add-member" data-uid="${e(p.uid)}" aria-label="Add ${e(p.name || p.email)}${canView ? ' as an editor' : ''}">${canView ? 'Editor' : 'Add'}</button>
+          ${canView ? `<button class="btn btn-sm" data-act="add-viewer" data-uid="${e(p.uid)}" aria-label="Add ${e(p.name || p.email)} as a viewer">Viewer</button>` : ''}
         </div>`).join('')}
       </div>
       <div class="sub-h">Someone new</div>` : ''}
       ${canInvite ? `
       <form class="inline-form" data-form="invite">
         <input name="email" type="email" placeholder="Bandmate's email" required autocomplete="off">
-        <button class="btn btn-primary btn-sm" type="submit">Invite to edit</button>
+        ${canView ? '<select name="role" aria-label="What they can do"><option value="editor">Editor</option><option value="viewer">Viewer</option></select>' : ''}
+        <button class="btn btn-primary btn-sm" type="submit">${canView ? 'Invite' : 'Invite to edit'}</button>
       </form>
       <div id="invite-note"></div>
+      ${canView ? `
+      <div class="sub-h view-h">Viewers can see</div>
+      <p class="small muted">Dates, times, set times, venues, directions and weather, plus what you tick. They can't change anything, and never see settlement or the advance checklist.</p>
+      <div class="chk-list">${LiveViews.optChecks('viewopt', v.opts)}</div>` : ''}
       <p class="small muted">${t.role === 'owner'
-        ? 'Editors can change everything in this tour and invite people. Only you can remove people or delete the tour.'
-        : 'Anyone on the tour can invite people. Only the owner can remove people or delete the tour.'}</p>`
+        ? `Editors can change everything in this tour and ${canView ? 'add people' : 'invite people'}. Only you can remove editors or delete the tour.`
+        : `Any editor can ${canView ? 'add people' : 'invite people'}. Only the owner can remove editors or delete the tour.`}</p>`
       : ''}
     </section>`;
   }
 
-  function inviteNote(email) {
+  function inviteNote(email, role) {
     const url = Share.base();
-    const msg = `You're invited to help manage ${Store.settings().bandName}'s tour "${Store.tour().name}". Open ${url} → Account, and sign in with ${email} (Google or email). The tour shows up automatically.`;
+    const msg = `You're invited to ${role === 'viewer' ? 'see' : 'help manage'} ${Store.settings().bandName}'s tour "${Store.tour().name}". Open ${url} → Account, and sign in with ${email} (Google or email). The tour shows up automatically.`;
     return `<div class="invite-note"><div class="small">Send them this so they know what to do:</div>
       <textarea readonly rows="3" id="invite-msg">${e(msg)}</textarea>
       <div class="btn-row"><button class="btn btn-sm" data-act="copy-invite">Copy message</button>
@@ -756,6 +779,16 @@
   }
 
   /* ---------- Tours / settings / backup ---------- */
+  // Tours I'm a viewer on.
+  function viewOnly(leave) {
+    return Viewers.list.map((x) => `
+        <div class="tour-item">
+          <div><strong>${e(x.name)}</strong><div class="small muted">${x.dates} date${x.dates === 1 ? '' : 's'}${x.first ? ' · ' + e(U.fmtDate(x.first, { month: 'short', day: 'numeric', year: 'numeric' })) : ''}</div><div class="small cloud-yes">👁 View only${x.band ? ' · ' + e(x.band) : ''}</div></div>
+          <div class="btn-row"><a class="btn btn-sm" href="#/view/${e(x.id)}">Open</a>
+            ${leave ? `<button class="btn btn-sm btn-danger" data-act="view-leave" data-id="${e(x.id)}">Leave</button>` : ''}</div>
+        </div>`).join('');
+  }
+
   function tours() {
     const s = Store.settings();
     const cur = Store.tour();
@@ -788,6 +821,7 @@
           </div>
         </div>`;
         }).join('')}
+        ${viewOnly(true)}
       </div>
       <form class="inline-form" data-form="new-tour">
         <input name="name" placeholder="New tour name (e.g. Spring 2027 Midwest)" required>

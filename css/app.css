@@ -291,7 +291,10 @@ textarea { resize: vertical; line-height: 1.5; }
 .dot-red { background: #ff6b5e; }
 code { background: #222; padding: 1px 5px; border-radius: 4px; font-size: 13px; }
 
-body.viewer .mainnav a:not([data-nav="overview"]):not([data-nav="today"]) { display: none; }
+body.viewer:not(.viewer-in) .mainnav a:not([data-nav="overview"]):not([data-nav="today"]) { display: none; }
+body.viewer-in .mainnav a:not([data-nav="overview"]):not([data-nav="today"]):not([data-nav="tours"]):not([data-nav="account"]) { display: none; }
+.inline-form select { width: auto; }
+.view-h { margin-top: 18px; }
 .viewer-banner {
   display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin-bottom: 14px;
   padding: 9px 12px; border-radius: 8px; background: #0f2a1d; border: 1px solid #1f5c3c; font-size: 13.5px;
@@ -345,7 +348,7 @@ body.viewer .mainnav a:not([data-nav="overview"]):not([data-nav="today"]) { disp
 
 /* ---------- Accounts ---------- */
 #nav-account.is-signed-in { color: var(--text); }
-body.viewer #nav-account { display: none; }
+body.viewer:not(.viewer-in) #nav-account { display: none; }
 .auth-card { max-width: 440px; }
 .btn-google { width: 100%; background: #fff; color: #222; border-color: #fff; font-size: 15px; padding: 11px; }
 .btn-google:hover { background: #eee; border-color: #eee; }

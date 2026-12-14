@@ -4,6 +4,7 @@ rules_version = '2';
 //
 // tours/{tourId}            one tour: name, owner, members, invites, live link
 // tours/{tourId}/days/{id}  one day of that tour (JSON in `data`)
+// tourViews/{tourId}        filtered copy of a tour for view-only people, and who they are
 // liveTours/{shareId}       read-only live share links
 // bandDocs/{docId}          a band document (rider, stage plot, input list, W-9, other)
 // bandDocs/{docId}/chunks/* the file, in pieces (Bytes)
@@ -262,6 +263,51 @@ service cloud.firestore {
         && ((signedIn() && resource.data.ownerUid == uid()) || isAdmin()
           || (isReader() && changed().hasOnly(['name', 'data', 'updatedAt'])));
       allow delete: if isReader() || isAdmin();
+    }
+
+    // View-only access: a filtered copy of a tour (data, same shape as a live link) plus who may
+    // read it. Anyone who can edit the tour manages it. Viewers are never tour members.
+    match /tourViews/{tourId} {
+      function uid() { return request.auth.uid; }
+      function isViewer() { return signedIn() && uid() in resource.data.viewerUids; }
+      function invited() {
+        return signedIn() && request.auth.token.email_verified == true
+          && request.auth.token.email in resource.data.invites;
+      }
+      function changed() { return request.resource.data.diff(resource.data).affectedKeys(); }
+      function onlyMyEntry() {
+        return request.resource.data.viewers.diff(resource.data.viewers).affectedKeys().hasOnly([uid()]);
+      }
+      function validView(d) {
+        return d.keys().hasOnly(['name', 'data', 'opts', 'made', 'viewerUids', 'viewers', 'invites', 'updatedAt'])
+          && d.name is string && d.name.size() < 200
+          && d.data is string && d.data.size() < 900000
+          // made = the options data was built with, so an out-of-date device can't put back
+          // something that has been unticked since.
+          && d.opts is map && d.made == d.opts
+          && d.viewerUids is list && d.viewerUids.size() <= 100
+          && d.viewers is map
+          && d.invites is list && d.invites.size() <= 50;
+      }
+
+      allow get: if isViewer() || invited() || (signedIn() && tourMember(tourId));
+      allow list: if isViewer() || invited();
+      allow create: if signedIn() && validView(request.resource.data) && tourMember(tourId);
+      allow update: if validView(request.resource.data) && (
+        (signedIn() && tourMember(tourId))
+        // Accepting an invite to view: add yourself and remove your invite.
+        || (invited() && !(uid() in resource.data.viewerUids)
+          && changed().hasOnly(['viewerUids', 'viewers', 'invites'])
+          && request.resource.data.viewerUids == resource.data.viewerUids.concat([uid()])
+          && request.resource.data.invites == resource.data.invites.removeAll([request.auth.token.email])
+          && onlyMyEntry())
+        // Leaving.
+        || (isViewer()
+          && changed().hasOnly(['viewerUids', 'viewers'])
+          && request.resource.data.viewerUids == resource.data.viewerUids.removeAll([uid()])
+          && onlyMyEntry() && !(uid() in request.resource.data.viewers))
+      );
+      allow delete: if signedIn() && tourMember(tourId);
     }
 
     // Profile pictures: one small JPEG (as text) per person, readable by memberUids (that person +

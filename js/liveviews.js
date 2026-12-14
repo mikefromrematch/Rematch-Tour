@@ -14,6 +14,9 @@
   ];
   const DEFAULT_OPTS = { setlist: true, contacts: true, notes: true, lodging: true, confirmation: false, expenses: false, guests: false };
 
+  const optChecks = (attr, o) => OPT_LABELS.map(([k, label]) => `
+      <label class="chk chk-row"><input type="checkbox" data-${attr}="${k}" ${o[k] ? 'checked' : ''}> ${label}</label>`).join('');
+
   function opts(tour) {
     // A live link shows exactly what it sends: an option added since it was made is off until ticked.
     if (tour.live) return tour.live.opts || {};
@@ -44,8 +47,7 @@
       </section>`;
     }
     const o = opts(tour);
-    const checks = OPT_LABELS.map(([k, label]) => `
-      <label class="chk chk-row"><input type="checkbox" data-liveopt="${k}" ${o[k] ? 'checked' : ''}> ${label}</label>`).join('');
+    const checks = optChecks('liveopt', o);
     if (!tour.live) {
       return `<section class="card share-panel">
         <div class="card-h"><h2>Share Tour</h2><button class="x-close" data-act="toggle-share" aria-label="Close">×</button></div>
@@ -164,6 +166,9 @@
       <tr><td>${e(U.fmtTime(x.time))}</td><td>${e(x.category)}</td><td>${e(x.description)}</td><td>${e(x.paidBy)}</td><td class="amt">${U.money(x.amount)}</td></tr>`).join('')}
       <tfoot><tr><td colspan="4">Total</td><td class="amt">${U.money(total)}</td></tr></tfoot></table>` : '';
 
+    const guests = d.guests.filter((g) => g.name.trim());
+    const guestBody = guests.map((g) => `<div class="info-row"><div><strong>${e(g.name)}</strong>${Number(g.plus) ? ` +${e(g.plus)}` : ''}${g.note ? ` <span class="muted small">${e(g.note)}</span>` : ''}</div></div>`).join('');
+
     const hasPlace = v.lat != null || v.address || h.address || Store.previousStop(d);
 
     return `
@@ -189,6 +194,7 @@
         ${card('Set Times', setsBody)}
         ${card('Setlist', setlistBody)}
         ${card('Day of Show Contacts', contactsBody)}
+        ${card('Guest List', guestBody)}
         ${card('Expenses', expBody)}
       </div>
       <div class="col">
@@ -205,5 +211,5 @@
     return `<div class="viewer-msg"><img src="assets/logo-white.png" alt="Rematch" class="viewer-logo"><h1>${title}</h1><p class="muted">${body}</p></div>`;
   }
 
-  window.LiveViews = { sharePanel, statusText, viewerOverview, viewerDay, viewerMessage, ago, DEFAULT_OPTS };
+  window.LiveViews = { optChecks, sharePanel, statusText, viewerOverview, viewerDay, viewerMessage, ago, DEFAULT_OPTS };
 })();
