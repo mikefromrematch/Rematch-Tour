@@ -29,6 +29,7 @@ A static web app with **no build step and no npm for the web app**. Plain classi
 | `js/showday.js` | `ShowDay`: advance checklist + advance email, settlement math, tour P&L, weather (Open-Meteo, no key), receipt scanning, guest list message |
 | `js/maps.js` | Leaflet + OSM tiles, Nominatim geocoding, Photon autocomplete, OSRM routes, Google/Apple/Waze links |
 | `js/daysheet.js` | Running order + printable day sheet HTML |
+| `js/tourbook.js` | `TourBook`: printable booklet at `#/print-book` (cover, at a glance, contacts, lodging, day sheets). Works on trimmed copies of days, so unticked things are off the day sheets too. Never settlement or expenses |
 | `js/views.js`, `js/liveviews.js` | HTML string renderers (escape everything with `e()`) |
 | `js/app.js` | Hash router + event delegation. Day inputs use `data-bind="path"` and write straight into the day object. `rerenderSection(name)` re-renders one card and keeps focus |
 | `sw.js` | Offline cache. **Bump `CACHE` (`rematch-tour-vN`) and add new JS files to `SHELL`** when shipping |

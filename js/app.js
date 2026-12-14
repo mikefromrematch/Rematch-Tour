@@ -88,7 +88,7 @@
       id = parts[1];
     }
     const inViewer = !!Live.viewing;
-    if (inViewer && (view === 'expenses' || view === 'tours' || view === 'account' || view === 'admin' || view === 'docs' || view === 'doc' || view === 'songs' || view === 'setlists' || view === 'setlist')) view = 'overview';
+    if (inViewer && (view === 'expenses' || view === 'tours' || view === 'account' || view === 'admin' || view === 'docs' || view === 'doc' || view === 'songs' || view === 'setlists' || view === 'setlist' || view === 'print-book')) view = 'overview';
     document.body.classList.toggle('public-doc', view === 'doc');
     if (view !== 'docs' && view !== 'doc') Docs.closeModal();
     if (view !== 'admin' && ctx.adminUnsub) { ctx.adminUnsub(); ctx.adminUnsub = null; ctx.adminList = null; }
@@ -102,7 +102,7 @@
     ctx.day = null;
     ctx.saved = null;
     setNavLinks();
-    document.body.classList.toggle('print-mode', view === 'print' || view === 'print-all' || view === 'setlist');
+    document.body.classList.toggle('print-mode', view.startsWith('print') || view === 'setlist');
     navActive(view === 'day' ? 'overview' : view === 'setlists' ? 'songs' : view);
 
     if (inViewer && !Store.isShared()) {
@@ -163,6 +163,11 @@
       if (!d) { location.replace(Views.link('/')); return; }
       ctx.day = d;
       app.innerHTML = Views.setlistPrint(d);
+    } else if (view === 'print-book') {
+      if (!Store.days().length) { location.replace('#/'); return; }
+      app.innerHTML = TourBook.screen();
+      TourBook.draw();
+      fillMissingRoutes(Store.days());
     } else if (view === 'print' || view === 'print-all') {
       let days;
       if (view === 'print') { const d = Store.day(id); days = d ? [d] : []; }
@@ -543,6 +548,7 @@
   });
 
   function renderPrint() {
+    if (ctx.view === 'print-book') { TourBook.draw(); return; }
     const days = ctx.printIds.map((id) => Store.day(id)).filter(Boolean);
     app.innerHTML = Views.print(days, ctx.printExp);
   }
@@ -1038,6 +1044,8 @@
     if (t.matches && t.matches('[data-set-name]')) { if (ctx.saved) { SavedSets.rename(ctx.saved, t.value); t.value = ctx.saved.name; } return; }
     if (t.dataset.vm) { if (ctx.day) vmPicks()[t.dataset.vm] = t.checked; return; }
     if (t.dataset.act === 'import') return handleImport(t);
+    if (t.dataset.book) { TourBook.setOpt(t.dataset.book, t.checked); TourBook.draw(); return; }
+    if (t.dataset.bookDate) { TourBook.setRange(...['from', 'to'].map((k) => app.querySelector(`[data-book-date=${k}]`).value)); TourBook.draw(); return; }
     if (t.dataset.act === 'toggle-exp') { ctx.printExp = t.checked; renderPrint(); return; }
     if (t.dataset.act === 'advance') {
       const files = Array.from(t.files || []);
@@ -1257,6 +1265,8 @@
         }
         break;
       case 'do-print': window.print(); break;
+      case 'book-today': TourBook.setRange(U.today(), ''); TourBook.draw(); break;
+      case 'book-all': TourBook.setRange('', ''); TourBook.draw(); break;
       case 'sl-add': slAddTitle(b.dataset.title); break;
       case 'sl-up': case 'sl-down': {
         // By id, not position: the list may have changed underneath (a deferred cloud update).

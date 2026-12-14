@@ -44,6 +44,37 @@
   .ds-grid { grid-template-columns: 1fr; }
 }
 
+/* Tour book */
+.tb-bar { position: static; }
+.tb-tools { width: 100%; display: flex; flex-direction: column; gap: 10px; }
+.tb-ticks { display: flex; flex-wrap: wrap; gap: 8px 16px; }
+.tb-range { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px; }
+.tb-range .fld { flex: 0 1 150px; margin: 0; }
+.tb-page {
+  width: 100%; max-width: 8.5in; background: #fff; color: #111;
+  padding: 0.55in 0.6in; border-radius: 4px; box-shadow: 0 10px 40px rgba(0,0,0,.6); font: 11pt/1.4 var(--body);
+}
+.tb-page h1, .tb-page h2, .tb-page h3 { color: #111; }
+.tb-page .muted { color: #666; }
+.tb-h { font-size: 20pt; border-bottom: 4px solid #111; padding-bottom: 6px; margin-bottom: 12px; }
+.tb-cover { text-align: center; padding-top: 1.6in; padding-bottom: 1.6in; }
+.tb-logo { width: min(4.2in, 80%); height: auto; margin-bottom: 0.6in; }
+.tb-cover h1 { font-size: 34pt; line-height: 1.1; overflow-wrap: anywhere; }
+.tb-dates { font-size: 15pt; margin-top: 10px; }
+.tb-count, .tb-made { color: #666; margin-top: 4px; }
+.tb-who { margin: 0.6in 0 0.4in; font-weight: 600; }
+.tb-glance { overflow-x: auto; }
+.tb-glance th { text-align: left; font-size: 8.5pt; text-transform: uppercase; letter-spacing: .06em; color: #555; padding: 0 8px 4px 0; border-bottom: 1.5px solid #111; white-space: nowrap; }
+.tb-glance td { padding-right: 8px; }
+.tb-page tr, .tb-group { break-inside: avoid; }
+.tb-group { margin-bottom: 14px; }
+.tb-group h3 { font-size: 11.5pt; border-bottom: 1.5px solid #111; padding-bottom: 3px; margin-bottom: 4px; }
+.tb-group h3 span { font-weight: 500; color: #555; }
+@media (max-width: 640px) {
+  .tb-page { padding: 20px 16px; font-size: 10pt; }
+  .tb-cover { padding: 60px 16px; }
+}
+
 /* Printed setlist */
 .sl-sheet {
   width: 100%; max-width: 8.5in; background: #fff; color: #111;
@@ -68,7 +99,8 @@
 
 @media print {
   @page { size: letter; margin: 0.45in; }
-  body { background: #fff !important; color: #111; }
+  :root { color-scheme: light; } /* dark would paint the page margins black */
+  html, body { background: #fff !important; color: #111; }
   .topbar, .no-print, .toast { display: none !important; }
   .app { max-width: none; padding: 0; margin: 0; }
   .sheets { display: block; }
@@ -77,6 +109,12 @@
     page-break-after: always; break-after: page;
     -webkit-print-color-adjust: exact; print-color-adjust: exact;
   }
+  .tb-page {
+    max-width: none; width: auto; padding: 0; box-shadow: none; border-radius: 0; overflow: visible;
+    page-break-after: always; break-after: page; -webkit-print-color-adjust: exact; print-color-adjust: exact;
+  }
+  .tb-cover { padding: 2in 0 0; }
+  .tb-page:last-child { page-break-after: auto; break-after: auto; }
   .daysheet:last-child { page-break-after: auto; break-after: auto; }
   .sl-sheet { max-width: none; width: auto; padding: 0; box-shadow: none; border-radius: 0; }
   .ds-head { flex-direction: row; }

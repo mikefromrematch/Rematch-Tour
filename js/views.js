@@ -102,7 +102,7 @@
     <section class="day-list">
       ${rows || '<div class="empty">Add your first date above. Each date gets its own day page with schedule, contacts, directions and expenses.</div>'}
     </section>
-    ${days.length ? `<div class="row-actions"><a class="btn" href="#/print-all">Print all day sheets</a></div>` : ''}`;
+    ${days.length ? `<div class="row-actions"><a class="btn" href="#/print-book">Tour book</a><a class="btn" href="#/print-all">Print all day sheets</a></div>` : ''}`;
   }
 
   /* ---------- Day ---------- */
