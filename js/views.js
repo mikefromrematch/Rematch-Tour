@@ -451,6 +451,7 @@
             ${field('Capacity', 'venue.capacity', v.capacity)}
             ${field('Ages', 'venue.ages', v.ages, 'placeholder="21+ / All ages"')}
           </div>`)}
+        <div id="venue-memory" class="no-print">${venueMemory(d, {})}</div>
         ${card('Weather', 'weather', '<div id="weather-box">' + ShowDay.weatherHTML(d, ShowDay.cachedWeather(d)) + '</div>')}
         ${card('Directions', 'travel', travelSection(d))}
         ${card('Lodging', 'hotel', `
@@ -472,6 +473,46 @@
     <div class="danger-zone">
       <button class="btn btn-danger btn-sm" data-act="delete-day">Delete this date</button>
     </div>`;
+  }
+
+  // "You've played here": earlier shows at this venue and what can be reused. Blank when there are none.
+  // picks: { contacts, times, venue, notes } ticked by hand; notes start off.
+  function venueMemory(d, picks) {
+    if (Store.isShared()) return '';
+    const hist = Venues.history(d, Store.ownTours());
+    if (!hist.length) return '';
+    const played = hist.every((h) => h.day.date < U.today());
+    const when = (x) => U.fmtDate(x.date, { month: 'short', day: 'numeric', year: 'numeric' });
+    const money = (x) => {
+      const r = ShowDay.settle(x);
+      return [r.received != null || r.payout ? `Paid ${U.money(r.income)}` : '', r.merchGross ? `Merch net ${U.money(r.merchNet)}` : ''].filter(Boolean).join(' · ');
+    };
+    const { day: last, tour } = hist[0];
+    const us = last.sets.find((s) => s.us);
+    const times = [['Load-in', last.times.loadIn], ['Doors', last.times.doors], ['Set', us && us.start]]
+      .filter((x) => x[1]).map(([l, t]) => `${l} ${U.fmtTime(t)}`.replace(/ /g, '\u00a0')).join(' · ');
+    const list = Venues.offers(d, hist);
+    const names = { 'times.loadIn': 'load-in', 'times.soundcheck': 'soundcheck', 'times.doors': 'doors', 'times.curfew': 'curfew', 'venue.phone': 'phone', 'venue.capacity': 'capacity', 'venue.ages': 'ages' };
+    const label = (o) => {
+      if (o.key === 'notes') return 'Notes';
+      const what = o.items.map((i) => (o.key === 'contacts' ? i.name || i.role || i.phone || i.email
+        : `${names[i.path]} ${o.key === 'times' ? U.fmtTime(i.value) : i.value}`)).join(', ');
+      return `${{ contacts: 'Contacts', times: 'Times', venue: 'Venue details' }[o.key]}: ${what}`;
+    };
+    return card(played ? "You've played here" : 'Also at this venue', 'venuemem', `
+      <div><strong>${played ? 'Last' : 'Before this'}: ${e(when(last))}</strong> <span class="muted">· ${e(tour.name)}</span></div>
+      ${times ? `<div>${e(times)}</div>` : ''}
+      ${money(last) ? `<div>${e(money(last))}</div>` : ''}
+      ${last.notes.trim() ? `<div class="vm-notes">${e(last.notes.trim())}</div>` : ''}
+      ${list.length ? `<div class="sub-h vm-sub">Use again</div><div class="chk-list">${list.map((o) => `
+        <label class="chk chk-row"><input type="checkbox" data-vm="${o.key}" ${(picks[o.key] ?? o.key !== 'notes') ? 'checked' : ''}>
+          <span class="vm-what">${e(label(o))}${o.from !== last ? ` <span class="muted small">(from ${e(when(o.from))})</span>` : ''}</span></label>`).join('')}</div>` : ''}
+      <div class="btn-row">
+        ${list.length ? '<button class="btn btn-sm btn-primary" data-act="vm-bring">Bring these in</button>' : ''}
+        <a class="btn btn-sm" href="#/day/${e(last.id)}">Open that day</a>
+      </div>
+      ${hist.length > 1 ? `<div class="vm-earlier small muted">Earlier: ${hist.slice(1, 4).map((h) => `<a href="#/day/${e(h.day.id)}">${e(when(h.day))}</a>${money(h.day) ? ' · ' + e(money(h.day)) : ''}`).join('<br>')}</div>` : ''}`,
+      `<span class="small muted">${hist.length} ${played ? `time${hist.length === 1 ? '' : 's'}` : `show${hist.length === 1 ? '' : 's'}`}</span>`);
   }
 
   function timelineHTML(tl) {
@@ -912,7 +953,7 @@
     flyerPanel, flyerMeta, advancePanel,
     link, dayRow, field, timeField, card, travelSection, timelineHTML,
     overview, day, expenses, tours, print, setlistPrint,
-    setlistCount,
+    setlistCount, venueMemory,
     sections: { schedule: scheduleSection, sets: setsSection, setlist: setlistSection, contacts: contactsSection, expenses: expensesSection, travel: travelSection, checklist: checklistSection, guests: guestsSection, settlement: settlementSection },
     advanceMailPanel, guestMailPanel, CATEGORIES,
     timelineHTML, routeSummaryHTML,

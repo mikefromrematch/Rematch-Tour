@@ -820,6 +820,49 @@
     if (name === 'expenses') { const el = document.getElementById('settle-summary'); if (el) el.innerHTML = ShowDay.settlementSummary(ctx.day); }
     if (name === 'guests' && ctx.guestMailOpen) renderGuestMail();
     if (bind) { const el = host.querySelector(`[data-bind="${bind}"]`); if (el) el.focus(); }
+    refreshVenueMemory();
+  }
+
+  /* ---------- Venue memory ---------- */
+  const vmPicks = () => {
+    if (!ctx.vm || ctx.vm.dayId !== ctx.day.id) ctx.vm = { dayId: ctx.day.id, picks: {} };
+    return ctx.vm.picks;
+  };
+  // Waits a moment, so a tap on the card that caused this change lands before the card redraws.
+  const refreshVenueMemory = U.debounce(drawVenueMemory, 400);
+  function drawVenueMemory() {
+    const host = document.getElementById('venue-memory');
+    if (!host || !ctx.day) return;
+    const html = Views.venueMemory(ctx.day, vmPicks());
+    if (host.vmHTML !== html) { host.innerHTML = html; host.vmHTML = html; }
+  }
+  // Show changed day details without redrawing the page, so text typed elsewhere stays.
+  function vmShow(day) {
+    Store.save(true);
+    if (!ctx.day || ctx.day.id !== day.id) return;
+    ['times.loadIn', 'times.soundcheck', 'times.doors', 'times.curfew', 'venue.phone', 'venue.capacity', 'venue.ages', 'notes'].forEach((path) => {
+      const el = app.querySelector(`[data-bind="${path}"]`);
+      if (el && el.value !== U.getPath(day, path)) el.value = U.getPath(day, path);
+    });
+    liveUpdate('times');
+    rerenderSection('contacts');
+    drawVenueMemory();
+  }
+  function vmBring() {
+    const d = ctx.day;
+    const picks = vmPicks();
+    const list = Venues.offers(d, Venues.history(d, Store.ownTours()));
+    const done = Venues.bring(d, list, list.map((o) => o.key).filter((k) => picks[k] ?? k !== 'notes'));
+    if (!done.count) { U.toast('Tick something to bring in'); return; }
+    vmShow(d);
+    U.toast(`Brought in ${done.count} item${done.count === 1 ? '' : 's'}`, { label: 'Undo', onClick: () => vmUndo(d.id, done) });
+  }
+  function vmUndo(dayId, done) {
+    // Not Store.day(): that would switch the current tour.
+    const day = Store.ownTours().flatMap((t) => t.days).find((x) => x.id === dayId);
+    if (!day) return;
+    Venues.undo(day, done);
+    vmShow(day);
   }
 
   function liveUpdate(path) {
@@ -885,6 +928,7 @@
   app.addEventListener('change', (ev) => {
     const t = ev.target;
     if (t.matches && t.matches('[data-sl-break]')) { slSaveLabel(t); return; }
+    if (t.dataset.vm) { if (ctx.day) vmPicks()[t.dataset.vm] = t.checked; return; }
     if (t.dataset.act === 'import') return handleImport(t);
     if (t.dataset.act === 'toggle-exp') { ctx.printExp = t.checked; renderPrint(); return; }
     if (t.dataset.act === 'advance') {
@@ -946,6 +990,7 @@
     if (!isDay) return;
     const p = t.dataset.bind;
     const d = ctx.day;
+    refreshVenueMemory();
     if (p === 'date' || p === 'type') { Store.save(true); route(); return; }
     if (p === 'venue.address' || p === 'hotel.address') {
       const what = p.split('.')[0];
@@ -1066,6 +1111,7 @@
         liveUpdate(list);
         break;
       }
+      case 'vm-bring': vmBring(); break;
       case 'copy-contacts': {
         const days = Store.days();
         const i = days.findIndex((x) => x.id === d.id);

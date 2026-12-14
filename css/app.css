@@ -465,6 +465,12 @@ body.viewer #nav-account { display: none; }
   .mainnav a { padding: 6px 3px; font-size: 11.5px; letter-spacing: 0; }
 }
 
+/* ---------- Venue memory ---------- */
+.vm-notes { margin-top: 8px; padding-left: 10px; border-left: 2px solid var(--line); color: var(--muted); white-space: pre-line; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 5; overflow: hidden; }
+.vm-sub { margin-top: 14px; }
+.vm-what { min-width: 0; overflow-wrap: anywhere; }
+.vm-earlier { margin-top: 12px; }
+
 /* ---------- Docs ---------- */
 .doc-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 16px; }
 .doc-head { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
