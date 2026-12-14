@@ -99,7 +99,7 @@
       id = parts[1];
     }
     const inViewer = !!Live.viewing;
-    if (inViewer && (view === 'expenses' || view === 'tours' || view === 'account' || view === 'admin' || view === 'docs' || view === 'doc' || (view === 'memories' && !Live.memories) || view === 'songs' || view === 'setlists' || view === 'setlist' || view === 'rider' || view === 'inputlist' || view === 'stageplot' || view === 'settlement' || view === 'print-book')) view = 'overview';
+    if (inViewer && (view === 'expenses' || view === 'tours' || view === 'account' || view === 'admin' || view === 'docs' || view === 'doc' || (view === 'memories' && !Live.memories) || view === 'songs' || view === 'setlists' || view === 'setlist' || view === 'rider' || view === 'inputlist' || view === 'stageplot' || view === 'settlement' || view === 'advance' || view === 'print-book')) view = 'overview';
     document.body.classList.toggle('public-doc', view === 'doc');
     if (view !== 'docs' && view !== 'doc') Docs.closeModal();
     if (view !== 'docs') StagePlot.hide();
@@ -118,7 +118,7 @@
     Memories.tidy();
     setNavLinks();
     document.body.classList.toggle('print-mode', view.startsWith('print') || view === 'setlist' || view === 'rider' || view === 'inputlist' || view === 'stageplot' || view === 'settlement');
-    navActive(view === 'day' ? 'overview' : view === 'setlists' ? 'songs' : view);
+    navActive(view === 'day' || view === 'advance' ? 'overview' : view === 'setlists' ? 'songs' : view);
 
     if (inViewer && !Store.isShared()) {
       const msgs = {
@@ -152,6 +152,8 @@
       if (!inViewer) { if (ctx.advMailOpen) renderAdvMail(); if (ctx.guestMailOpen) renderGuestMail(); }
     } else if (view === 'expenses') {
       app.innerHTML = Views.expenses();
+    } else if (view === 'advance') {
+      app.innerHTML = AdvBoard.page();
     } else if (view === 'docs') {
       if (window.Cloud && Cloud.state !== 'off') Cloud.boot();
       app.innerHTML = Docs.page();
@@ -635,6 +637,7 @@
         const leg = r.legs[0];
         d.route = { key, fromLabel: prev.label, distance: leg.distance, duration: leg.duration };
         Store.save();
+        UpNext.refresh(d);
       }
       const box = document.getElementById('route-summary');
       if (!box) return;
@@ -1016,6 +1019,7 @@
     if (/^(times|schedule|sets)\b/.test(path)) {
       const host = app.querySelector('[data-section="timeline"]');
       if (host) host.innerHTML = Views.timelineHTML(DaySheet.timeline(d));
+      UpNext.refresh(d);
     }
     if (path.startsWith('expenses')) {
       const t = document.getElementById('exp-total');
@@ -1097,6 +1101,7 @@
     if (t.matches && t.matches('[data-sl-break]')) { slSaveLabel(t); return; }
     if (t.matches && t.matches('[data-set-name]')) { if (ctx.saved) { SavedSets.rename(ctx.saved, t.value); t.value = ctx.saved.name; } return; }
     if (t.dataset.vm) { if (ctx.day) vmPicks()[t.dataset.vm] = t.checked; return; }
+    if (t.dataset.abCheck) { AdvBoard.tick(t); return; }
     if (t.dataset.act === 'import') return handleImport(t);
     if (t.dataset.book) { TourBook.setOpt(t.dataset.book, t.checked); TourBook.draw(); return; }
     if (t.dataset.bookDate) { TourBook.setRange(...['from', 'to'].map((k) => app.querySelector(`[data-book-date=${k}]`).value)); TourBook.draw(); return; }
@@ -1384,6 +1389,18 @@
         break;
       case 'adv-email': ctx.advTo = 0; ctx.advMailOpen = true; renderAdvMail(); break;
       case 'rider-email': setAdvRider(true); break;
+      case 'ab-start': {
+        const x = Store.days().find((y) => y.id === b.dataset.id);
+        if (!x) break;
+        x.checklist = ShowDay.defaultChecklist();
+        Store.save(true); ctx.keepScroll = true; route();
+        break;
+      }
+      case 'ab-email':
+        // Opens the show with its email ready.
+        ctx.toolsDay = b.dataset.id; ctx.advTo = 0; ctx.advMailOpen = true; ctx.advRider = false; ctx.guestMailOpen = false;
+        location.hash = `#/day/${b.dataset.id}`;
+        break;
       case 'adv-mail-close': ctx.advMailOpen = false; renderAdvMail(); break;
       case 'adv-mail-open': {
         const subj = (document.getElementById('advmail-subject') || {}).value || '';

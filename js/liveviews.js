@@ -186,6 +186,7 @@
       </div>
       ${next ? `<a class="btn btn-ghost" href="${link('/day/' + next.id)}">${e(U.fmtDate(next.date, { month: 'short', day: 'numeric' }))} ›</a>` : '<span></span>'}
     </div>
+    ${UpNext.bar(d)}
     <section class="day-hero type-${d.type}">
       ${ShowFlyer.pic(d)}
       <div class="day-hero-main">

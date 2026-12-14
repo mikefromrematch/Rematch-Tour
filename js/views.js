@@ -79,6 +79,8 @@
       </div>
     </section>
 
+    ${AdvBoard.line()}
+
     <section class="card">
       <div class="card-h"><h2>Route</h2><span id="tour-route-note" class="muted small"></span></div>
       <div id="tourmap" class="map map-lg"></div>
@@ -422,6 +424,7 @@
       ${next ? `<a class="btn btn-ghost" href="#/day/${next.id}" aria-label="Next day">${e(U.fmtDate(next.date, { month: 'short', day: 'numeric' }))} ›</a>` : '<span></span>'}
     </div>
 
+    ${UpNext.bar(d)}
     <section class="day-hero type-${d.type}">
       ${ShowFlyer.pic(d)}
       <div class="day-hero-main">

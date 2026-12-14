@@ -123,6 +123,36 @@ textarea { resize: vertical; line-height: 1.5; }
 .hero-sub { color: var(--muted); margin-top: 4px; }
 .hero-row { display: flex; align-items: center; gap: 16px; }
 .hero-side { flex: 1; min-width: 0; }
+
+/* Up next (the day that's happening) */
+.un { border: 1px solid var(--line); border-left: 4px solid var(--amber); background: var(--panel); border-radius: var(--radius); padding: 12px 14px; margin: 12px 0; }
+.un.is-us { border-left-color: var(--accent); background: var(--accent-dim); }
+.un-k { font: 600 12px var(--head); text-transform: uppercase; letter-spacing: .1em; color: var(--muted); }
+.un-main { font: 700 26px/1.25 var(--head); overflow-wrap: anywhere; }
+.un-when { color: var(--amber); }
+.un.is-us .un-when { color: #7fb2f5; }
+.un-then { margin-top: 2px; }
+
+/* Advance overview */
+.ab-line { display: flex; align-items: center; justify-content: space-between; gap: 12px; color: inherit; text-decoration: none; }
+.ab-line strong { font-family: var(--head); text-transform: uppercase; letter-spacing: .03em; margin-right: 6px; }
+.ab-line-next { display: block; margin-top: 2px; }
+.ab-line.is-soon, .ab-show.is-soon { border-left: 4px solid var(--amber); }
+.ab-go { font-size: 22px; color: var(--muted); }
+.ab-h { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; margin-bottom: 10px; }
+.ab-name { color: inherit; text-decoration: none; min-width: 0; }
+.ab-name strong { display: block; font: 700 19px var(--head); text-transform: uppercase; overflow-wrap: anywhere; }
+.ab-when { white-space: nowrap; font: 600 14px var(--head); color: var(--muted); }
+.is-soon .ab-when { color: var(--amber); }
+.ab-miss { margin-bottom: 10px; }
+.ab-items { margin-bottom: 12px; columns: 2; column-gap: 24px; }
+.ab-item { display: flex; align-items: flex-start; gap: 10px; padding: 6px 0; break-inside: avoid; }
+.ab-item input { flex: none; width: 20px; height: 20px; min-height: 0; margin: 1px 0 0; accent-color: var(--accent); }
+.ab-item span { flex: 1; min-width: 0; }
+.ab-item.is-done span { text-decoration: line-through; color: var(--muted); }
+.ab-done a { display: flex; justify-content: space-between; gap: 12px; padding: 8px 0; color: inherit; text-decoration: none; border-bottom: 1px solid var(--line); }
+.ab-done a:last-child { border-bottom: 0; }
+@media (max-width: 640px) { .ab-items { columns: 1; } }
 .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 10px; margin-top: 16px; }
 .stats > div { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 12px 14px; }
 .stats strong { display: block; font: 700 24px var(--head); }

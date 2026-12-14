@@ -35,6 +35,8 @@ A static web app with **no build step and no npm for the web app**. Plain classi
 | `js/showday.js` | `ShowDay`: advance checklist + advance email, settlement math, tour P&L, weather (Open-Meteo, no key), receipt scanning, guest list message |
 | `js/maps.js` | Leaflet + OSM tiles, Nominatim geocoding, Photon autocomplete, OSRM routes, Google/Apple/Waze links |
 | `js/daysheet.js` | Running order + printable day sheet HTML |
+| `js/upnext.js` | `UpNext`: the Up next bar on the page of the day that's happening (band, viewers and live links). `UpNext.at(day, now, opts)` is the pure part; uses the device's clock and time zone, redraws every 10 s, stores nothing. "Leave by" is load in minus the drive from the previous stop, band only (`day.route` isn't shared) |
+| `js/advboard.js` | `AdvBoard`: the Advance overview at `#/advance` and its line on the front page: upcoming shows with open checklist items or missing basics, soonest first. Ticks the shows' own checklists. Not reachable from shared tours |
 | `js/tourbook.js` | `TourBook`: printable booklet at `#/print-book` (cover, at a glance, contacts, lodging, day sheets). Works on trimmed copies of days, so unticked things are off the day sheets too. Never settlement or expenses |
 | `js/views.js`, `js/liveviews.js` | HTML string renderers (escape everything with `e()`) |
 | `js/app.js` | Hash router + event delegation. Day inputs use `data-bind="path"` and write straight into the day object. `rerenderSection(name)` re-renders one card and keeps focus |
