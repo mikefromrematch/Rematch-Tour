@@ -127,7 +127,8 @@
   }
   const byDepth = (items) => items.filter((o) => o.k === 'riser').concat(items.filter((o) => o.k !== 'riser'));
   function piece(o, sel) {
-    const ls = wrap(o.t), hf = half(o), isText = o.k === 'text';
+    // A mic with no label of its own says "Mic".
+    const ls = wrap(o.t || (o.k === 'mic' ? 'Mic' : '')), hf = half(o), isText = o.k === 'text';
     const tspans = (first) => ls.map((l, i) => `<tspan x="0" dy="${i ? '1.1em' : first}">${e(l)}</tspan>`).join('');
     // Under the piece, or over it at the front edge of the stage.
     const above = o.y + hf.y + ls.length * 19 > H;
