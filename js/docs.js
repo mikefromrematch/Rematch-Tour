@@ -10,8 +10,8 @@
  * them, so nobody ever opens a half-uploaded file. Docs are shared with everyone on any of the
  * uploader's tours: the uploader's device keeps memberUids up to date.
  *
- * `content` (rider and input list only) is the version edited in the app, as JSON with `at` (ms) and
- * `by`. Venue links open it if it's there, else the file. The input list's lives here (InputList);
+ * `content` (rider, input list and stage plot only) is the version edited in the app, as JSON with `at` (ms) and
+ * `by`. Venue links open it if it's there, else the file. The input list's and stage plot's live here (InputList, StagePlot);
  * the rider's is a copy of the newest bandRider, so signed-out venues can read it (syncRider).
  *
  * The W-9 is encrypted in the browser before upload (PBKDF2-SHA256 → AES-GCM-256). Only the
@@ -19,7 +19,7 @@
 (function () {
   const SLOTS = [
     { kind: 'rider', title: 'Rider', icon: '📄', venue: true, edit: true },
-    { kind: 'stageplot', title: 'Stage plot', icon: '🎛', venue: true },
+    { kind: 'stageplot', title: 'Stage plot', icon: '🎛', venue: true, edit: true },
     { kind: 'inputlist', title: 'Input list', icon: '🎚', venue: true, edit: true },
     { kind: 'w9', title: 'W-9', icon: '🔒', secret: true },
   ];
@@ -501,7 +501,7 @@
       <div class="bar"><span style="width:${Math.round(j.done / j.total * 100)}%"></span></div></div>`).join('');
   }
 
-  // extra: a second record of the same kind (two people uploaded one). It's only a file and its link.
+  // extra: a second record of the same kind (two people uploaded one). For a rider it's only a file and its link.
   function cardHTML(s, d, extra) {
     const f = d && d.file;
     const id = d ? e(d.id) : '';
@@ -516,7 +516,7 @@
           <button class="btn btn-sm ${s.edit ? '' : 'btn-primary'}" data-doc="open" data-id="${id}">${f.enc ? '🔒 Open' : 'Open'}</button>
           <button class="btn btn-sm" data-doc="download" data-id="${id}">Download</button>
           ${canShareFiles() ? `<button class="btn btn-sm" data-doc="share" data-id="${id}">Share…</button>` : ''}
-          ${s.edit || s.secret ? '' : `<button class="btn btn-sm" data-doc="rename" data-id="${id}">Rename</button>`}
+          ${s.secret || ['rider', 'inputlist'].includes(s.kind) ? '' : `<button class="btn btn-sm" data-doc="rename" data-id="${id}">Rename</button>`}
           ${fileInput('Replace')}
           ${owner ? `<button class="btn btn-sm btn-danger" data-doc="delete" data-id="${id}">Delete</button>` : ''}
         </div>`;
@@ -533,7 +533,8 @@
     };
     let body;
     if (s.edit) {
-      const top = extra ? '' : s.kind === 'rider' ? Rider.bandHost() : InputList.host(d ? d.id : 'new');
+      const id0 = d ? d.id : 'new';
+      const top = extra && (s.kind === 'rider' || !d.content) ? '' : s.kind === 'rider' ? Rider.bandHost() : s.kind === 'inputlist' ? InputList.host(id0) : StagePlot.host(id0);
       const file = `<div class="doc-upl">${f ? fileHTML() : `<div class="btn-row">${fileInput('Upload a finished file', 'btn-ghost')}</div>`}</div>`;
       const link = f || isEdited ? linkHTML() : '';
       body = top + (isEdited ? link + file : file + link);
@@ -582,6 +583,7 @@
   function sheetOf(d) {
     if (!d.content) return '';
     if (d.kind === 'rider') { const { sections } = Rider.parse(d.content); return sections.length ? Rider.sheet(sections) : ''; }
+    if (d.kind === 'stageplot') { const c = StagePlot.parse(d.content); return c.items.length ? StagePlot.sheet(c) : ''; }
     const c = InputList.parse(d.content);
     return d.kind === 'inputlist' && c.rows.length ? InputList.sheet(c) : '';
   }

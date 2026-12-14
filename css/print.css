@@ -69,6 +69,12 @@
 .il-sheet .il-table .il-name { font-weight: 600; }
 @media (max-width: 640px) { .rd-sheet { padding: 24px 18px; } .rd-sheet ul { padding-left: 22px; } .il-sheet .il-table, .il-sheet .il-foot { font-size: 9pt; } }
 
+.sp-sheet { max-width: 11in; padding: 0.4in 0.5in; }
+.sp-head { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 10px; }
+.sp-head .rd-logo { width: 2in; max-width: 50%; }
+.sp-sheet .il-foot { font: 10.5pt/1.4 var(--body); margin: 8px 0 0; }
+@media (max-width: 640px) { .sp-sheet { padding: 16px 10px; } }
+
 /* Tour book */
 .tb-bar { position: static; }
 .tb-tools { width: 100%; display: flex; flex-direction: column; gap: 10px; }
@@ -124,6 +130,7 @@
 
 @media print {
   @page { size: letter; margin: 0.45in; }
+  @page wide { size: letter landscape; margin: 0.4in; }
   :root { color-scheme: light; } /* dark would paint the page margins black */
   html, body { background: #fff !important; color: #111; }
   .topbar, .no-print, .toast { display: none !important; }
@@ -142,6 +149,10 @@
   .tb-page:last-child { page-break-after: auto; break-after: auto; }
   .daysheet:last-child { page-break-after: auto; break-after: auto; }
   .rd-sheet { max-width: none; width: auto; padding: 0.1in 0.45in; box-shadow: none; border-radius: 0; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .sp-sheet { page: wide; padding: 0; }
+  .sp-sheet .sp-svg { width: auto; max-width: 100%; height: 5.9in; margin: 0 auto; }
+  .sp-svg .sp-lbl { font-size: 17px; }
+  .sp-svg .sp-side { font-size: 18px; }
   .sl-sheet { max-width: none; width: auto; padding: 0; box-shadow: none; border-radius: 0; }
   .ds-head { flex-direction: row; }
   .ds-grid { grid-template-columns: 1.15fr 1fr; }

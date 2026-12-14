@@ -160,7 +160,7 @@ service cloud.firestore {
           && d.memberUids is list && d.memberUids.size() <= 300 && d.ownerUid in d.memberUids
           && validFile(d.get('file', null))
           // The version edited in the app (JSON). Never on a W-9, which is only ever an encrypted file.
-          && (!('content' in d) || (d.content is string && d.content.size() <= 40000 && d.kind in ['rider', 'inputlist']))
+          && (!('content' in d) || (d.content is string && d.content.size() <= 40000 && d.kind in ['rider', 'inputlist', 'stageplot']))
           && (d.get('publicId', null) == null || (d.publicId is string && d.publicId.size() >= 16 && d.publicId.size() < 64))
           && (d.kind != 'w9' || d.get('file', null) == null || 'enc' in d.file);
       }

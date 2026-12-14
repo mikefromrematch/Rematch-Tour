@@ -88,9 +88,10 @@
       id = parts[1];
     }
     const inViewer = !!Live.viewing;
-    if (inViewer && (view === 'expenses' || view === 'tours' || view === 'account' || view === 'admin' || view === 'docs' || view === 'doc' || view === 'songs' || view === 'setlists' || view === 'setlist' || view === 'rider' || view === 'inputlist' || view === 'print-book')) view = 'overview';
+    if (inViewer && (view === 'expenses' || view === 'tours' || view === 'account' || view === 'admin' || view === 'docs' || view === 'doc' || view === 'songs' || view === 'setlists' || view === 'setlist' || view === 'rider' || view === 'inputlist' || view === 'stageplot' || view === 'print-book')) view = 'overview';
     document.body.classList.toggle('public-doc', view === 'doc');
     if (view !== 'docs' && view !== 'doc') Docs.closeModal();
+    if (view !== 'docs') StagePlot.hide();
     if (view !== 'admin' && ctx.adminUnsub) { ctx.adminUnsub(); ctx.adminUnsub = null; ctx.adminList = null; }
     const keep = ctx.keepScroll || (view === 'day' && ctx.view === 'day' && ctx.day && ctx.day.id === id);
     ctx.keepScroll = false;
@@ -102,7 +103,7 @@
     ctx.day = null;
     ctx.saved = null;
     setNavLinks();
-    document.body.classList.toggle('print-mode', view.startsWith('print') || view === 'setlist' || view === 'rider' || view === 'inputlist');
+    document.body.classList.toggle('print-mode', view.startsWith('print') || view === 'setlist' || view === 'rider' || view === 'inputlist' || view === 'stageplot');
     navActive(view === 'day' ? 'overview' : view === 'setlists' ? 'songs' : view);
 
     if (inViewer && !Store.isShared()) {
@@ -169,9 +170,10 @@
       if (window.Cloud && Cloud.state !== 'off') Cloud.boot();
       Rider.start();
       app.innerHTML = Rider.print(d) || Rider.waiting(d);
-    } else if (view === 'inputlist' && id) {
+    } else if ((view === 'inputlist' || view === 'stageplot') && id) {
+      const M = view === 'inputlist' ? InputList : StagePlot;
       if (window.Cloud && Cloud.state !== 'off') Cloud.boot();
-      app.innerHTML = InputList.print(id) || InputList.waiting(id);
+      app.innerHTML = M.print(id) || M.waiting(id);
     } else if (view === 'print-book') {
       if (!Store.days().length) { location.replace('#/'); return; }
       app.innerHTML = TourBook.screen();
