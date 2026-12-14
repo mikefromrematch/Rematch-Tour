@@ -4,6 +4,7 @@ rules_version = '2';
 //
 // tours/{tourId}            one tour: name, owner, members, invites, live link
 // tours/{tourId}/days/{id}  one day of that tour (JSON in `data`)
+// tours/{tourId}/memories/{id} and photos/{id}  posts and their pictures, for people on the tour only
 // tourViews/{tourId}        filtered copy of a tour for view-only people, and who they are
 // liveTours/{shareId}       read-only live share links
 // bandDocs/{docId}          a band document (rider, stage plot, input list, W-9, other)
@@ -99,6 +100,41 @@ service cloud.firestore {
           && request.resource.data.data is string
           && request.resource.data.data.size() < 500000;
         allow delete: if tourMember(tourId);
+      }
+
+      // Memories: people on the tour read them, change only their own, and the tour's owner can delete any.
+      function canDelete() {
+        return signedIn() && (isAdmin()
+          || (tourMember(tourId) && (resource == null || resource.data.uid == request.auth.uid))
+          || get(/databases/$(database)/documents/tours/$(tourId)).data.ownerUid == request.auth.uid);
+      }
+      match /memories/{memId} {
+        function valid(d) {
+          return d.keys().hasOnly(['uid', 'name', 'kind', 'date', 'text', 'photos', 'at', 'updatedAt'])
+            && d.uid == request.auth.uid
+            && d.name is string && d.name.size() <= 100
+            && d.kind in ['blurb', 'bit', 'note']
+            && d.date is string && d.date.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+            && d.text is string && d.text.size() <= 2000
+            && d.photos is list && d.photos.size() <= 10
+            && (d.text.size() > 0 || d.photos.size() > 0)
+            && d.at is int;
+        }
+        allow read: if signedIn() && tourMember(tourId);
+        allow create: if signedIn() && tourMember(tourId) && valid(request.resource.data);
+        allow update: if signedIn() && tourMember(tourId) && valid(request.resource.data)
+          && resource.data.uid == request.auth.uid
+          && request.resource.data.at == resource.data.at;
+        allow delete: if canDelete();
+      }
+      match /photos/{photoId} {
+        allow read: if signedIn() && tourMember(tourId);
+        allow create: if signedIn() && tourMember(tourId)
+          && request.resource.data.keys().hasOnly(['uid', 'data'])
+          && request.resource.data.uid == request.auth.uid
+          && request.resource.data.data is bytes
+          && request.resource.data.data.size() <= 700000;
+        allow delete: if canDelete();
       }
     }
 

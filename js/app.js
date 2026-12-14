@@ -88,7 +88,7 @@
       id = parts[1];
     }
     const inViewer = !!Live.viewing;
-    if (inViewer && (view === 'expenses' || view === 'tours' || view === 'account' || view === 'admin' || view === 'docs' || view === 'doc' || view === 'songs' || view === 'setlists' || view === 'setlist' || view === 'rider' || view === 'inputlist' || view === 'stageplot' || view === 'settlement' || view === 'print-book')) view = 'overview';
+    if (inViewer && (view === 'expenses' || view === 'tours' || view === 'account' || view === 'admin' || view === 'docs' || view === 'doc' || view === 'memories' || view === 'songs' || view === 'setlists' || view === 'setlist' || view === 'rider' || view === 'inputlist' || view === 'stageplot' || view === 'settlement' || view === 'print-book')) view = 'overview';
     document.body.classList.toggle('public-doc', view === 'doc');
     if (view !== 'docs' && view !== 'doc') Docs.closeModal();
     if (view !== 'docs') StagePlot.hide();
@@ -141,6 +141,9 @@
     } else if (view === 'docs') {
       if (window.Cloud && Cloud.state !== 'off') Cloud.boot();
       app.innerHTML = Docs.page();
+    } else if (view === 'memories') {
+      if (window.Cloud && Cloud.state !== 'off') Cloud.boot();
+      app.innerHTML = Memories.page();
     } else if (view === 'songs') {
       if (window.Cloud && Cloud.state !== 'off') Cloud.boot();
       app.innerHTML = Songs.page();
@@ -207,6 +210,9 @@
 
   function navActive(name) {
     U.$$('[data-nav]').forEach((a) => a.classList.toggle('active', a.dataset.nav === name));
+    // On phones the menu slides sideways: keep the open page's item in sight.
+    const nav = U.$('.mainnav'), on = U.$('.mainnav .active');
+    if (on && nav.scrollWidth > nav.clientWidth) nav.scrollLeft += on.getBoundingClientRect().left - nav.getBoundingClientRect().left - (nav.clientWidth - on.offsetWidth) / 2;
   }
 
   // The day the Today link opens: today's, else the next one coming up.
@@ -285,7 +291,7 @@
       setAccountNav();
       // Signed in or out while looking at a tour I can view: start over.
       if (Live.viewing && Live.kind === 'view' && (viewer.error === 'signed-out') === (Cloud.state === 'signed-in')) { exitViewer(); route(); return; }
-      if (['account', 'tours', 'admin', 'docs', 'songs', 'setlists'].includes(ctx.view)) cloudRerender();
+      if (['account', 'tours', 'admin', 'docs', 'memories', 'songs', 'setlists'].includes(ctx.view)) cloudRerender();
     } else if (d.type === 'change') {
       if (ctx.view === 'day' && ctx.day && d.dayIds && d.tourId && !d.dayIds.includes(ctx.day.id) && !d.tours) {
         // Another day changed; only the prev/next labels could differ. Skip the re-render.

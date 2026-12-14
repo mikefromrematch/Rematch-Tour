@@ -441,6 +441,7 @@
         ${isShow ? card('Rider', 'rider', Rider.section(d)) : ''}
         ${isShow ? '' : people + spending}
         ${isShow ? card('Settlement', 'settlement', settlementSection(d)) : ''}
+        ${Memories.usable() ? card('Memories', 'memories', Memories.dayBox(d), '<a class="btn btn-sm" href="#/memories">See all</a>') : ''}
       </div>
       <div class="col">
         ${card('Show Info', 'info', `
