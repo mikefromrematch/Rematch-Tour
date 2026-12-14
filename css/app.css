@@ -38,6 +38,8 @@ h1, h2, h3 { font-family: var(--head); font-weight: 700; text-transform: upperca
   backdrop-filter: blur(8px);
   border-bottom: 1px solid var(--line);
 }
+/* Installed on an iPhone, the page runs under the status bar and iOS can blur a little past it: keep the links clear. */
+.ios-app .topbar { padding-top: calc(24px + env(safe-area-inset-top)); background: #0d0d0d; -webkit-backdrop-filter: none; backdrop-filter: none; }
 .brand-logo { height: 34px; width: auto; display: block; }
 .mainnav { display: flex; gap: 4px; }
 .mainnav a {
