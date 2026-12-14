@@ -88,7 +88,7 @@
       id = parts[1];
     }
     const inViewer = !!Live.viewing;
-    if (inViewer && (view === 'expenses' || view === 'tours' || view === 'account' || view === 'admin' || view === 'docs' || view === 'doc' || view === 'songs' || view === 'setlists' || view === 'setlist' || view === 'rider' || view === 'inputlist' || view === 'stageplot' || view === 'print-book')) view = 'overview';
+    if (inViewer && (view === 'expenses' || view === 'tours' || view === 'account' || view === 'admin' || view === 'docs' || view === 'doc' || view === 'songs' || view === 'setlists' || view === 'setlist' || view === 'rider' || view === 'inputlist' || view === 'stageplot' || view === 'settlement' || view === 'print-book')) view = 'overview';
     document.body.classList.toggle('public-doc', view === 'doc');
     if (view !== 'docs' && view !== 'doc') Docs.closeModal();
     if (view !== 'docs') StagePlot.hide();
@@ -103,7 +103,7 @@
     ctx.day = null;
     ctx.saved = null;
     setNavLinks();
-    document.body.classList.toggle('print-mode', view.startsWith('print') || view === 'setlist' || view === 'rider' || view === 'inputlist' || view === 'stageplot');
+    document.body.classList.toggle('print-mode', view.startsWith('print') || view === 'setlist' || view === 'rider' || view === 'inputlist' || view === 'stageplot' || view === 'settlement');
     navActive(view === 'day' ? 'overview' : view === 'setlists' ? 'songs' : view);
 
     if (inViewer && !Store.isShared()) {
@@ -164,6 +164,10 @@
       if (!d) { location.replace(Views.link('/')); return; }
       ctx.day = d;
       app.innerHTML = Views.setlistPrint(d);
+    } else if (view === 'settlement') {
+      const d = Store.day(id);
+      if (!d || d.type !== 'show') { location.replace(d ? `#/day/${d.id}` : Views.link('/')); return; }
+      app.innerHTML = SettleSheet.print(d, parts[2] === 'venue');
     } else if (view === 'rider') {
       const d = id === 'band' ? null : Store.day(id);
       if (!d && id !== 'band') { location.replace(Views.link('/')); return; }

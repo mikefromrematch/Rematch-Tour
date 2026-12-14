@@ -310,7 +310,8 @@
         ${st.deal !== 'door' ? m('Bonus', 'settlement.bonus', st.bonus) : ''}
       </div>
       <div class="st-summary" id="settle-summary">${ShowDay.settlementSummary(day)}</div>
-      ${field('Settlement notes', 'settlement.notes', st.notes, 'placeholder="Who we settled with, cash/check/Venmo…"')}`;
+      ${field('Settlement notes', 'settlement.notes', st.notes, 'placeholder="Who we settled with, cash/check/Venmo…"')}
+      <div class="btn-row"><a class="btn btn-sm" href="#/settlement/${e(day.id)}">Print or save as PDF</a></div>`;
   }
 
   function travelSection(day) {

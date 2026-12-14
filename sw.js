@@ -1,9 +1,9 @@
 /* Offline support: serve the app shell from cache, refresh it in the background. */
-const CACHE = 'rematch-tour-v31';
+const CACHE = 'rematch-tour-v32';
 const SHELL = [
   './', 'index.html', 'manifest.webmanifest',
   'css/app.css', 'css/print.css',
-  'js/util.js', 'js/store.js', 'js/share.js', 'js/firebase-config.js', 'js/live.js', 'js/flyer.js', 'js/advance.js', 'js/cloud.js', 'js/docs.js', 'js/setlist.js', 'js/songs.js', 'js/savedsets.js', 'js/viewers.js', 'js/profiles.js', 'js/liveviews.js', 'js/maps.js', 'js/showday.js', 'js/daysheet.js', 'js/rider.js', 'js/inputlist.js', 'js/stageplot.js', 'js/tourbook.js', 'js/venues.js', 'js/views.js', 'js/app.js',
+  'js/util.js', 'js/store.js', 'js/share.js', 'js/firebase-config.js', 'js/live.js', 'js/flyer.js', 'js/advance.js', 'js/cloud.js', 'js/docs.js', 'js/setlist.js', 'js/songs.js', 'js/savedsets.js', 'js/viewers.js', 'js/profiles.js', 'js/liveviews.js', 'js/maps.js', 'js/showday.js', 'js/daysheet.js', 'js/rider.js', 'js/inputlist.js', 'js/stageplot.js', 'js/settlesheet.js', 'js/tourbook.js', 'js/venues.js', 'js/views.js', 'js/app.js',
   'assets/logo-white.png', 'assets/logo-black.png', 'assets/logo-rider.png', 'assets/icon-192.png', 'assets/icon-512.png', 'assets/icon-180.png',
   'https://unpkg.com/leaflet@1.9.4/dist/leaflet.css', 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.js',
 ];
