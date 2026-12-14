@@ -16,6 +16,7 @@
     drums: { name: 'Drums', w: 180, h: 140, draw: () => dot(-62, -44, 26, '#eee') + dot(66, -40, 28, '#eee') + dot(-72, 8, 17, '#eee') + dot(0, 24, 34) + dot(-24, -18, 20) + dot(24, -18, 20) + dot(60, 22, 25) + dot(-42, 34, 18, '#ddd') + dot(0, -54, 13, '#bbb') },
     amp: { name: 'Guitar amp', w: 90, h: 44, draw: () => box(90, 44, '#ddd') + line('M-45 10H45') + dot(-20, -6, 7) + dot(20, -6, 7) },
     bassamp: { name: 'Bass amp', w: 104, h: 56, draw: () => box(104, 56, '#bbb') + line('M-52 16H52') + dot(-26, -6, 12) + dot(26, -6, 12) },
+    pedals: { name: 'Pedalboard', w: 100, h: 44, draw: () => box(100, 44, '#ddd') + [-34, -11, 12, 35].map((x) => `<rect x="${x - 9}" y="-14" width="18" height="28" rx="2" fill="#fff" ${S}/>` + dot(x, 6, 3, '#222')).join('') },
     keys: { name: 'Keys', w: 140, h: 42, draw: () => box(140, 42) + line('M-70 -2H70' + Array.from({ length: 13 }, (_, i) => `M${-60 + i * 10} -21V-2`).join('')) },
     mic: { name: 'Mic', w: 36, h: 40, draw: () => line('M0 -2V18M-12 18H12') + dot(0, -8, 10, '#222') },
     monitor: { name: 'Monitor', w: 70, h: 36, draw: () => `<path d="M-35 18L-24 -18H24L35 18Z" fill="#ddd" ${S}/>` + line('M-29 4H29') },
