@@ -59,7 +59,7 @@ A static web app with **no build step and no npm for the web app**. Plain classi
 - Fake Firebase modules: serve stand-ins for `https://www.gstatic.com/firebasejs/12.6.0/firebase-*.js` (app/auth/firestore/ai) via route interception. Mock `api.open-meteo.com`, `photon.komoot.io` and `nominatim` too.
 - Real-Firebase tests: use origins `https://rematch-tour-d8c2a.web.app` / `.firebaseapp.com` (empty Hosting 404 pages) so the user's real localStorage on tm.rematchtheband.com is never touched. Load the app JS from `https://cdn.jsdelivr.net/gh/mikefromrematch/Rematch-Tour@<commit>/js/…`. Create throwaway test accounts only with Mike's OK, and delete them after.
 - Rules + multi-user tests without touching production: run the Firebase emulators (Auth 9099, Firestore 8080) with `firestore.rules`, and route-intercept `firebase-firestore.js` / `firebase-auth.js` with a shim module that re-exports the real SDK (`…?real`) and calls `connectFirestoreEmulator` / `connectAuthEmulator`. Needs Java 21+ and Node for `firebase-tools`.
-- Check the phone layout at about 390px wide, and the print layout (`emulate_media('print')` → PDF).
+- Check the phone layout at about 390px wide, and the print layout (`emulate_media('print')` → PDF). The empty `@page` margin boxes in `css/print.css` are what keep the browser's date, title, link and page number off the paper: `page.pdf()` never shows those, only a real `window.print()` does (Chrome with `--kiosk-printing`).
 
 ## Conventions
 
