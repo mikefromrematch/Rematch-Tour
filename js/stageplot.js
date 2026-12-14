@@ -468,7 +468,7 @@
     if (ev.detail.type === 'auth' && Cloud.state !== 'signed-in' && state.draft) close();
   });
 
-  window.StagePlot = {
+  window.StagePlot = {firstPage, 
     tidy, parse, lineup, starter, wrap, hit, svg, host, sheet, print, waiting, hide,
     get draft() { return state.draft; },
   };

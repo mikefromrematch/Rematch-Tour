@@ -114,6 +114,7 @@
     ctx.day = null;
     ctx.saved = null;
     ctx.pendingView = false;
+    ShowFlyer.keep(view === 'day' ? id : null);
     Memories.tidy();
     setNavLinks();
     document.body.classList.toggle('print-mode', view.startsWith('print') || view === 'setlist' || view === 'rider' || view === 'inputlist' || view === 'stageplot' || view === 'settlement');
@@ -306,7 +307,8 @@
       setAccountNav();
       // Signed in or out while looking at a tour I can view: start over.
       if (Live.viewing && Live.kind === 'view' && (viewer.error === 'signed-out') === (Cloud.state === 'signed-in')) { exitViewer(); route(); return; }
-      if (['account', 'tours', 'admin', 'docs', 'memories', 'songs', 'setlists'].includes(ctx.view)) cloudRerender();
+      // A day page opened before sign-in finished: its flyer and Memories box need an account.
+      if (['account', 'tours', 'admin', 'docs', 'memories', 'songs', 'setlists', 'day'].includes(ctx.view)) cloudRerender();
     } else if (d.type === 'change') {
       if (ctx.view === 'day' && ctx.day && d.dayIds && d.tourId && !d.dayIds.includes(ctx.day.id) && !d.tours) {
         // Another day changed; only the prev/next labels could differ. Skip the re-render.
@@ -392,6 +394,8 @@
       f.tourName = res.tourName;
       const t = Store.tour();
       f.rename = !!res.tourName && (!t.days.length || /^(rematch tour|new tour|tour)$/i.test(t.name.trim()));
+      f.file = file;
+      f.canKeep = f.keep = res.shows.length === 1 && ShowFlyer.canAdd();
       f.rows = res.shows.map((sh, i) => {
         const existing = !!flyerExisting(sh.date);
         return { ...sh, i, existing, include: true, match: null, useAddr: false, looking: false };
@@ -431,6 +435,7 @@
     U.toast([added && `Added ${added} date${added === 1 ? '' : 's'}`, updated && `filled in ${updated}`].filter(Boolean).join(', ') || 'Nothing added');
     route();
     geocodeCities(touched.filter((d) => d.city && d.venue.lat == null));
+    if (f.keep && touched.length === 1 && touched[0].type === 'show') ShowFlyer.keepFrom(Store.tour().id, touched[0], f.file, !!added);
   }
 
   /* ---------- Show-day tools ---------- */
@@ -1133,7 +1138,7 @@
     }
     if (t.dataset.fl && ctx.flyer) {
       const k = t.dataset.fl;
-      if (k === 'rename') { ctx.flyer.rename = t.checked; return; }
+      if (k === 'rename' || k === 'keep') { ctx.flyer[k] = t.checked; return; }
       const r = ctx.flyer.rows[+t.dataset.i];
       if (!r) return;
       if (k === 'include' || k === 'useAddr') r[k] = t.checked;

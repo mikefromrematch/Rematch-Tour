@@ -99,7 +99,7 @@
       const sq = canvas(THUMB, THUMB, (g) => g.drawImage(c, (c.width - s) / 2, (c.height - s) / 2, s, s, 0, 0, THUMB, THUMB));
       let t = '';
       for (const q of [0.7, 0.5, 0.3, 0.1]) { t = sq.toDataURL('image/jpeg', q); if (t.length <= 24000) break; }
-      return { id: newId(), w: c.width, h: c.height, t, bytes: new Uint8Array(await out.arrayBuffer()) };
+      return { w: c.width, h: c.height, t, bytes: new Uint8Array(await out.arrayBuffer()) };
     } finally { URL.revokeObjectURL(url); }
   }
   async function addPhotos(key, files) {
@@ -116,7 +116,7 @@
     d.busy = true; d.msg = take.length > 1 ? `Getting ${take.length} photos ready…` : take.length ? 'Getting your photo ready…' : ''; paintForm(key);
     let failed = 0;
     for (const f of take) {   // one at a time: phones run out of memory on several big photos at once
-      try { d.photos.push(await shrink(f)); } catch (x) { console.warn('photo', x); failed++; }
+      try { d.photos.push(Object.assign({ id: newId() }, await shrink(f))); } catch (x) { console.warn('photo', x); failed++; }
       if (drafts[key] === d) paintForm(key);
     }
     if (failed) msgs.push(`Couldn't open ${failed === 1 ? 'one of those' : `${failed} of those`}. Try a JPG or PNG.`);
@@ -294,10 +294,11 @@
   }
 
   /* ---------- Full screen ---------- */
-  function openFull(list, i) {
+  // Items: { id, tour, date, w, h, t, alt }, or any picture with its own blob, file name and extra buttons (js/showflyer.js).
+  function openFull(list, i, cls) {
     closeFull();
     Object.assign(full, { list, i, el: document.createElement('div'), back: document.activeElement });
-    full.el.className = 'mem-full';
+    full.el.className = `mem-full ${cls || ''}`;
     full.el.tabIndex = -1;
     ['role:dialog', 'aria-modal:true', 'aria-label:Photo'].forEach((a) => full.el.setAttribute(...a.split(':')));
     document.body.appendChild(full.el);
@@ -325,10 +326,11 @@
   const step = (n) => { const i = full.i + n; if (full.list[i]) { full.i = i; showFull(); } };
   async function showFull() {
     const el = full.el, n = full.i, p = full.list[n];
-    el.innerHTML = `<div class="mem-full-bar"><span>${n + 1} of ${full.list.length}</span><button class="btn btn-sm" data-mem="save" disabled>Save</button><button class="btn btn-sm" data-mem="close">Close</button></div>
+    el.innerHTML = `<div class="mem-full-bar"><span>${p.blob ? '' : `${n + 1} of ${full.list.length}`}</span>${p.extra || ''}<button class="btn btn-sm" data-mem="save" disabled>Save</button><button class="btn btn-sm" data-mem="close">Close</button></div>
       <img src="${e(p.t)}" alt="${e(p.alt)}" style="aspect-ratio:${p.w}/${p.h}"><p class="small" role="status"></p>
       ${n ? '<button class="mem-arrow is-prev" data-mem="prev" aria-label="Previous photo">‹</button>' : ''}${n < full.list.length - 1 ? '<button class="mem-arrow is-next" data-mem="next" aria-label="Next photo">›</button>' : ''}`;
     const still = () => full.el === el && full.i === n;
+    if (p.blob && !full.urls.has(p.id)) full.urls.set(p.id, URL.createObjectURL(p.blob));
     try {
       if (!full.urls.has(p.id)) {
         const snap = await fs().getDoc(ref(p.tour, 'photos', p.id));
@@ -349,7 +351,7 @@
   async function saveFull() {
     const p = full.list[full.i], url = full.urls.get(p.id);
     if (!url) return;
-    const name = `rematch-${p.date}-${full.i + 1}.jpg`;
+    const name = p.file || `rematch-${p.date}-${full.i + 1}.jpg`;
     const file = new File([await (await fetch(url)).blob()], name, { type: 'image/jpeg' });
     if (matchMedia('(pointer: coarse)').matches && navigator.canShare && navigator.canShare({ files: [file] })) {
       navigator.share({ files: [file] }).catch(() => {});
@@ -412,5 +414,5 @@
     if (ev.detail.type === 'auth' && !signedIn()) { stop(); closeEdit(); forget(); }
   });
 
-  window.Memories = { page, dayBox, usable, tidy, removeAll, limits, drafts };
+  window.Memories = { page, dayBox, usable, tidy, removeAll, limits, drafts, shrink, openFull, closeFull };
 })();

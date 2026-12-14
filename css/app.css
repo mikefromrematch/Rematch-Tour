@@ -171,6 +171,11 @@ textarea { resize: vertical; line-height: 1.5; }
   padding: 20px; margin-bottom: 16px; border-radius: var(--radius);
   background: linear-gradient(120deg, #0c1d38, #161616 60%); border: 1px solid var(--line);
 }
+.day-hero-main { flex: 1; min-width: 0; }
+.sf-pic:empty, .sf-add:empty { display: none; }
+.sf-pic { align-self: center; }
+.sf-pic button { display: block; padding: 0; border: 0; background: none; cursor: pointer; }
+.sf-pic img { display: block; max-width: 130px; max-height: 150px; border-radius: 6px; }
 .day-hero.type-travel { background: linear-gradient(120deg, #2e230d, #161616 60%); }
 .day-hero.type-off { background: linear-gradient(120deg, #112623, #161616 60%); }
 .day-hero h1 { font-size: clamp(30px, 7vw, 52px); line-height: 1; }
@@ -470,6 +475,8 @@ body.viewer:not(.viewer-in) #nav-account { display: none; }
   .map { height: 220px; }
   .day-hero { padding: 16px; }
   .day-hero-actions, .day-hero-actions .btn { width: 100%; }
+  .sf-add { width: 100%; }
+  .sf-pic img { max-width: 96px; max-height: 120px; }
   .adv-lbl { flex-basis: 100%; }
   .adv-thumbs .flyer-thumb { width: 48px; }
   .daynav .btn { padding: 6px 8px; font-size: 13px; }

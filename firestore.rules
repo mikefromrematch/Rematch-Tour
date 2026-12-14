@@ -5,6 +5,7 @@ rules_version = '2';
 // tours/{tourId}            one tour: name, owner, members, invites, live link
 // tours/{tourId}/days/{id}  one day of that tour (JSON in `data`)
 // tours/{tourId}/memories/{id} and photos/{id}  posts and their pictures, for people on the tour (and its viewers, if ticked)
+// tours/{tourId}/flyers/{dayId}  the show's flyer, for people on the tour and its viewers
 // tourViews/{tourId}        filtered copy of a tour for view-only people, and who they are
 // liveTours/{shareId}       read-only live share links
 // bandDocs/{docId}          a band document (rider, stage plot, input list, W-9, other)
@@ -100,6 +101,19 @@ service cloud.firestore {
           && request.resource.data.data is string
           && request.resource.data.data.size() < 500000;
         allow delete: if tourMember(tourId);
+      }
+
+      // A show's flyer (same id as its day): anyone on the tour changes it, viewers see it.
+      match /flyers/{dayId} {
+        allow get: if signedIn() && (tourMember(tourId)
+          || request.auth.uid in get(/databases/$(database)/documents/tourViews/$(tourId)).data.viewerUids);
+        allow create, update: if signedIn() && tourMember(tourId)
+          && request.resource.data.keys().hasOnly(['uid', 'data', 'w', 'h', 'at'])
+          && request.resource.data.uid == request.auth.uid
+          && request.resource.data.data is bytes
+          && request.resource.data.data.size() <= 700000
+          && request.resource.data.w is int && request.resource.data.h is int && request.resource.data.at is int;
+        allow delete: if signedIn() && tourMember(tourId);
       }
 
       // Memories: people on the tour read them, change only their own, and the tour's owner can delete any.

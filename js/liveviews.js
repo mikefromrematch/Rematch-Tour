@@ -185,6 +185,7 @@
       ${next ? `<a class="btn btn-ghost" href="${link('/day/' + next.id)}">${e(U.fmtDate(next.date, { month: 'short', day: 'numeric' }))} ›</a>` : '<span></span>'}
     </div>
     <section class="day-hero type-${d.type}">
+      ${ShowFlyer.pic(d)}
       <div class="day-hero-main">
         <h1>${e(d.city) || 'City TBA'}</h1>
         <div class="day-hero-venue">${d.type === 'show' ? e(v.name) : DaySheet.TYPE_LABEL[d.type]}</div>

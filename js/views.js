@@ -420,12 +420,14 @@
     </div>
 
     <section class="day-hero type-${d.type}">
+      ${ShowFlyer.pic(d)}
       <div class="day-hero-main">
         <h1 id="day-title">${e(d.city) || 'City TBA'}</h1>
         <div class="day-hero-venue" id="day-venue">${e(v.name)}</div>
       </div>
       <div class="day-hero-actions">
         <label class="btn" title="Pick screenshots (or a PDF) of the advance email">Scan advance email<input type="file" accept="image/*,application/pdf" multiple data-act="advance" hidden></label>
+        ${ShowFlyer.add(d)}
         <a class="btn btn-primary" href="#/print/${d.id}">Print day sheet</a>
       </div>
     </section>
@@ -682,7 +684,7 @@
       <div id="invite-note"></div>
       ${canView ? `
       <div class="sub-h view-h">Viewers can see</div>
-      <p class="small muted">Dates, times, set times, venues, directions and weather, plus what you tick. They can't change the tour, and never see settlement or the advance checklist.</p>
+      <p class="small muted">Dates, times, set times, show flyers, venues, directions and weather, plus what you tick. They can't change the tour, and never see settlement or the advance checklist.</p>
       <div class="chk-list">${LiveViews.optChecks('viewopt', v.opts)}</div>` : ''}
       <p class="small muted">${t.role === 'owner'
         ? `Editors can change everything in this tour and ${canView ? 'add people' : 'invite people'}. Only you can remove editors or delete the tour.`
@@ -892,6 +894,7 @@
         <div><strong>Found ${f.rows.length} date${f.rows.length === 1 ? '' : 's'} on the flyer</strong>
           <div class="muted small">Check them over and fix anything it misread, then add them.</div>
           ${f.tourName ? `<label class="chk chk-row"><input type="checkbox" data-fl="rename" ${f.rename ? 'checked' : ''}> Name this tour "${e(f.tourName)}"</label>` : ''}
+          ${f.canKeep ? `<label class="chk chk-row"><input type="checkbox" data-fl="keep" ${f.keep ? 'checked' : ''}> Keep this flyer on the show's page</label>` : ''}
         </div>
       </div>
       <div class="fl-list">
