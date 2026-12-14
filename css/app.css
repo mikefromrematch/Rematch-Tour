@@ -429,6 +429,24 @@ body.viewer:not(.viewer-in) #nav-account { display: none; }
 /* ---------- Responsive ---------- */
 @media (max-width: 900px) {
   .day-grid { grid-template-columns: 1fr; }
+  /* One column: show night first, then the place, whichever column a box is in on a computer. */
+  .day-cards > .col { display: contents; }
+  .day-cards #sec-timeline { order: 1; }
+  .day-cards #sec-schedule { order: 2; }
+  .day-cards #sec-sets { order: 3; }
+  .day-cards #sec-setlist { order: 4; }
+  .day-cards #sec-checklist { order: 5; }
+  .day-cards #sec-rider { order: 6; }
+  .day-cards #sec-contacts { order: 7; }
+  .day-cards #sec-guests { order: 8; }
+  .day-cards #sec-expenses { order: 9; }
+  .day-cards #sec-settlement { order: 10; }
+  .day-cards #sec-info { order: 11; }
+  .day-cards #venue-memory { order: 12; }
+  .day-cards #sec-weather { order: 13; }
+  .day-cards #sec-travel { order: 14; }
+  .day-cards #sec-hotel { order: 15; }
+  .day-cards #sec-notes { order: 16; }
   .add-day { grid-template-columns: 1fr 1fr; }
   .add-day .btn { grid-column: 1 / -1; }
 }

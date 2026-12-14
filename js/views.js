@@ -402,6 +402,10 @@
     const v = d.venue, h = d.hotel;
     const tl = DaySheet.timeline(d);
     const isShow = d.type === 'show';
+    // On shows these go in the right column, so the two come out about even; the left one is already
+    // the short one on travel days. On phones css/app.css (.day-cards) puts every box in one order.
+    const people = card('Day of Show Contacts', 'contacts', contactsSection(d)) + (isShow ? card('Guest List', 'guests', guestsSection(d)) : '');
+    const spending = card('Expenses', 'expenses', expensesSection(d));
 
     return `
     ${datalists()}
@@ -426,7 +430,7 @@
     </section>
     <div id="advance-host"></div>
 
-    <div class="day-grid">
+    <div class="day-grid day-cards">
       <div class="col">
         ${card('Running Order', 'timeline', timelineHTML(tl))}
         ${card('Schedule', 'schedule', scheduleSection(d))}
@@ -434,9 +438,7 @@
         ${isShow ? card('Setlist', 'setlist', setlistSection(d), `<span class="sl-head">${setlistCount(d)}<a class="btn btn-sm" href="#/setlist/${d.id}">Print</a></span>`) : ''}
         ${isShow ? card('Advance', 'checklist', checklistSection(d), d.checklist.length ? `<span class="small muted">${ShowDay.checklistProgress(d).done}/${d.checklist.length}</span>` : '') : ''}
         ${isShow ? card('Rider', 'rider', Rider.section(d)) : ''}
-        ${card('Day of Show Contacts', 'contacts', contactsSection(d))}
-        ${isShow ? card('Guest List', 'guests', guestsSection(d)) : ''}
-        ${card('Expenses', 'expenses', expensesSection(d))}
+        ${isShow ? '' : people + spending}
         ${isShow ? card('Settlement', 'settlement', settlementSection(d)) : ''}
       </div>
       <div class="col">
@@ -459,6 +461,7 @@
             ${field('Ages', 'venue.ages', v.ages, 'placeholder="21+ / All ages"')}
           </div>`)}
         <div id="venue-memory" class="no-print"></div>
+        ${isShow ? people : ''}
         ${card('Weather', 'weather', '<div id="weather-box">' + ShowDay.weatherHTML(d, ShowDay.cachedWeather(d)) + '</div>')}
         ${card('Directions', 'travel', travelSection(d))}
         ${card('Lodging', 'hotel', `
@@ -473,6 +476,7 @@
             ${field('Confirmation #', 'hotel.confirmation', h.confirmation)}
             ${timeField('Check-in', 'hotel.checkIn', h.checkIn)}
           </div>`)}
+        ${isShow ? spending : ''}
         ${card('Notes', 'notes', `<textarea data-bind="notes" rows="6" placeholder="Parking, load-in door, hospitality, guarantee / settlement, merch split, guest list, wifi…">${e(d.notes)}</textarea>`)}
       </div>
     </div>
