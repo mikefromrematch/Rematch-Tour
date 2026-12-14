@@ -682,7 +682,7 @@
       <div id="invite-note"></div>
       ${canView ? `
       <div class="sub-h view-h">Viewers can see</div>
-      <p class="small muted">Dates, times, set times, venues, directions and weather, plus what you tick. They can't change anything, and never see settlement or the advance checklist.</p>
+      <p class="small muted">Dates, times, set times, venues, directions and weather, plus what you tick. They can't change the tour, and never see settlement or the advance checklist.</p>
       <div class="chk-list">${LiveViews.optChecks('viewopt', v.opts)}</div>` : ''}
       <p class="small muted">${t.role === 'owner'
         ? `Editors can change everything in this tour and ${canView ? 'add people' : 'invite people'}. Only you can remove editors or delete the tour.`

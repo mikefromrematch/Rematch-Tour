@@ -2,7 +2,8 @@
  *   tours/{id}/memories/{memId}  { uid, name, kind, date, text, photos: [{ id, w, h, t }], at, updatedAt }
  *                                t = small square JPEG data URL for the grid
  *   tours/{id}/photos/{photoId}  { uid, data: Bytes }  the photo, shrunk on this device (which also drops its location)
- * Only people on the tour can read them: never in share links, view-only tours, prints or backups.
+ * Only people on the tour can read them, plus its viewers while "Memories" is ticked for them
+ * (Live.memories, from opts in tourViews; the rules check it too). Never in share links, prints or backups.
  * They hang on the date, not the day, so deleting a date never deletes memories. */
 (function () {
   const e = U.esc;
@@ -22,13 +23,19 @@
   const col = (tour, name) => fs().collection(Cloud.f.db, 'tours', tour, name);
   const ref = (tour, name, id) => fs().doc(Cloud.f.db, 'tours', tour, name, id);
   const signedIn = () => !!(window.Cloud && Cloud.state === 'signed-in' && Cloud.f);
-  const usable = () => signedIn() && !Store.isShared() && !!Store.tour().cloud;
+  // The open tour's id, if its memories are mine to see: one I can edit, or one I'm viewing that lets viewers in.
+  function here() {
+    if (!signedIn()) return null;
+    if (Live.viewing) return Live.kind === 'view' && Live.memories && Store.isShared() ? Live.viewing : null;
+    return Store.tour().cloud ? Store.tour().id : null;
+  }
+  const usable = () => !!here();
   const newId = () => fs().doc(col(state.tour, 'memories')).id;
 
   /* ---------- Following the open tour ---------- */
   function start() {
     if (!usable()) return stop();
-    const tour = Store.tour().id, uid = Cloud.user.uid;
+    const tour = here(), uid = Cloud.user.uid;
     if (state.unsub && state.tour === tour && state.uid === uid) return;
     const moved = state.tour !== tour || state.uid !== uid;
     stop();
@@ -51,6 +58,8 @@
     Object.assign(state, { tour: null, uid: null, unsub: null, posts: [], loaded: false, error: null, filter: '', shown: PAGE });
     closeFull();
   }
+  // Called on every page change: let go as soon as they're not mine to see.
+  function tidy() { if (state.tour && !usable()) { stop(); closeEdit(); } }
   function clean(d) {
     const str = (x) => (typeof x === 'string' ? x : '');
     return {
@@ -184,7 +193,7 @@
     return `<div class="mem-form" data-mem-form="${key}">
       <textarea data-mem-f="text" rows="${key === 'edit' ? 4 : 2}" maxlength="${limits.text}" aria-label="What happened" placeholder="What happened?">${e(d.text)}</textarea>
       <div data-mem-extras>${extras(d)}</div>
-      <div class="mem-bar"><label class="btn btn-sm">Add photos<input type="file" accept="image/*" multiple data-mem-f="files" hidden></label>
+      <div class="mem-bar"><label class="btn btn-sm">Add photos<input type="file" accept="image/*" multiple data-mem-f="files" data-mem-key="${key}" hidden></label>
         <select data-mem-f="kind" aria-label="Kind">${KINDS.map(([k, l]) => `<option value="${k}" ${d.kind === k ? 'selected' : ''}>${l}</option>`).join('')}</select>
         ${key === 'day' ? '' : `<select data-mem-f="date" aria-label="Day">${dates(d.date)}</select>`}
         <button class="btn btn-sm btn-primary" type="button" data-mem="post" ${d.busy ? 'disabled' : ''}>${key === 'edit' ? 'Save' : 'Post'}</button></div></div>`;
@@ -260,8 +269,13 @@
     });
   }
 
+  function audience() {
+    const v = Live.viewing ? null : Viewers.of(Store.tour().id);
+    if (Live.viewing || (v && v.ready && v.opts.memories)) return 'People on this tour and its viewers can see these. Share links never show them.';
+    return v && v.ready ? 'Only people on this tour can see these, not share links or viewers.' : 'Share links never show these.';
+  }
   function page() {
-    const head = `<section class="hero"><h1 class="hero-title-static">Memories</h1><div class="hero-sub">${e(Store.tour().name)}. Only people on this tour can see these, not share links or viewers.</div></section>`;
+    const head = `<section class="hero"><h1 class="hero-title-static">Memories</h1><div class="hero-sub">${e(Store.tour().name)}. <span data-mem-who>${audience()}</span></div></section>`;
     if (!window.Cloud || Cloud.state === 'off') return head + '<div class="empty">Accounts aren\'t set up on this copy of the app.</div>';
     if (Cloud.state !== 'signed-in') {
       return head + '<section class="card"><div class="card-h"><h2>Sign in to use Memories</h2></div><p class="muted">Photos and posts live in your account so everyone on the tour has them.</p><a class="btn btn-primary btn-sm" href="#/account">Sign in</a></section>';
@@ -370,7 +384,8 @@
   function onField(ev) {
     const k = ev.target.dataset.memF;
     if (!k) return;
-    const key = ev.target.closest('[data-mem-form]').dataset.memForm, d = drafts[key];
+    // A file input says which form it's from: the page may have been redrawn while its picker was open (app.js puts it back).
+    const key = ev.target.dataset.memKey || ev.target.closest('[data-mem-form]').dataset.memForm, d = drafts[key];
     if (k === 'files') {
       if (ev.type !== 'change') return;
       const files = [...ev.target.files];
@@ -392,9 +407,10 @@
     } else if (editor && ev.key === 'Escape') closeEdit();
   });
   window.addEventListener('hashchange', () => { closeFull(); closeEdit(); });
+  window.addEventListener('viewers', () => document.querySelectorAll('[data-mem-who]').forEach((el) => { el.textContent = audience(); }));
   window.addEventListener('cloud', (ev) => {
     if (ev.detail.type === 'auth' && !signedIn()) { stop(); closeEdit(); forget(); }
   });
 
-  window.Memories = { page, dayBox, usable, removeAll, limits, drafts };
+  window.Memories = { page, dayBox, usable, tidy, removeAll, limits, drafts };
 })();

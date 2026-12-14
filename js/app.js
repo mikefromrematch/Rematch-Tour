@@ -30,27 +30,35 @@
       if (c && c.payload) { Store.setShared(c.payload); viewer.raw = JSON.stringify(c.payload); viewer.meta = { updatedAt: c.updatedAt }; }
     } catch (e) { /* ignore */ }
     if (!Live.configured()) { viewer.error = 'not-configured'; return; }
-    const rerender = () => { if (viewer.id === id) { ctx.keepScroll = true; route(); } };
+    // The tour changed: wait if they're typing (a memory). Losing access doesn't wait.
+    const rerender = (now) => {
+      if (viewer.id !== id) return;
+      if (now !== true && typing()) { ctx.pendingView = true; return; }
+      ctx.keepScroll = true; route();
+    };
     (mine ? Viewers.follow : Live.subscribe)(id, (res) => {
       if (viewer.id !== id) return;
       if (!res) {
         viewer.error = 'gone';
+        Live.memories = false;
         Store.clearShared();
         try { localStorage.removeItem('rematch-live:' + id); } catch (e) { /* ignore */ }
-        return rerender();
+        return rerender(true);
       }
       viewer.error = null;
       viewer.meta = { updatedAt: res.updatedAt };
       const raw = JSON.stringify(res.payload);
       if (!mine) try { localStorage.setItem('rematch-live:' + id, JSON.stringify({ payload: res.payload, updatedAt: res.updatedAt })); } catch (e) { /* ignore */ }
-      if (raw === viewer.raw && Store.isShared()) {
+      const mem = mine && !!res.memories, memChanged = mem !== Live.memories;
+      Live.memories = mem;
+      if (raw === viewer.raw && Store.isShared() && !memChanged) {
         const el = document.getElementById('viewer-updated');
         if (el) el.textContent = 'updated ' + LiveViews.ago(res.updatedAt);
         return;
       }
       viewer.raw = raw;
       Store.setShared(res.payload);
-      rerender();
+      rerender(memChanged);
     }, (err) => {
       if (viewer.id !== id || Store.isShared()) return;
       viewer.error = err && err.code === 'signed-out' ? 'signed-out' : 'offline';
@@ -64,6 +72,7 @@
     if (viewer.unsub) viewer.unsub();
     Object.assign(viewer, { id: null, unsub: null, meta: null, error: null, raw: null });
     Live.viewing = null;
+    Live.memories = false;
     Store.clearShared();
     document.body.classList.remove('viewer', 'viewer-in');
   }
@@ -72,6 +81,8 @@
     U.$('.brand').setAttribute('href', Views.link('/'));
     U.$('[data-nav="overview"]').setAttribute('href', Views.link('/'));
     U.$('[data-nav="today"]').setAttribute('href', Views.link('/today'));
+    U.$('[data-nav="memories"]').setAttribute('href', Views.link('/memories'));
+    document.body.classList.toggle('viewer-mem', Live.memories);
   }
 
   /* ---------- Routing ---------- */
@@ -88,7 +99,7 @@
       id = parts[1];
     }
     const inViewer = !!Live.viewing;
-    if (inViewer && (view === 'expenses' || view === 'tours' || view === 'account' || view === 'admin' || view === 'docs' || view === 'doc' || view === 'memories' || view === 'songs' || view === 'setlists' || view === 'setlist' || view === 'rider' || view === 'inputlist' || view === 'stageplot' || view === 'settlement' || view === 'print-book')) view = 'overview';
+    if (inViewer && (view === 'expenses' || view === 'tours' || view === 'account' || view === 'admin' || view === 'docs' || view === 'doc' || (view === 'memories' && !Live.memories) || view === 'songs' || view === 'setlists' || view === 'setlist' || view === 'rider' || view === 'inputlist' || view === 'stageplot' || view === 'settlement' || view === 'print-book')) view = 'overview';
     document.body.classList.toggle('public-doc', view === 'doc');
     if (view !== 'docs' && view !== 'doc') Docs.closeModal();
     if (view !== 'docs') StagePlot.hide();
@@ -102,6 +113,8 @@
     ctx.view = view;
     ctx.day = null;
     ctx.saved = null;
+    ctx.pendingView = false;
+    Memories.tidy();
     setNavLinks();
     document.body.classList.toggle('print-mode', view.startsWith('print') || view === 'setlist' || view === 'rider' || view === 'inputlist' || view === 'stageplot' || view === 'settlement');
     navActive(view === 'day' ? 'overview' : view === 'setlists' ? 'songs' : view);
@@ -269,10 +282,12 @@
   }
 
   // Re-render when the cloud changes something, but never while someone is typing.
-  function cloudRerender() {
+  function typing() {
     const el = document.activeElement;
-    const typing = el && app.contains(el) && /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName);
-    if (typing) { ctx.pendingRemote = true; return; }
+    return !!el && app.contains(el) && /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName);
+  }
+  function cloudRerender() {
+    if (typing()) { ctx.pendingRemote = true; return; }
     ctx.pendingRemote = false;
     if (Live.viewing) return;
     ctx.keepScroll = true;
@@ -280,8 +295,8 @@
   }
   app.addEventListener('focusout', () => {
     setTimeout(() => {
-      const el = document.activeElement;
-      if (ctx.pendingRemote && !(el && app.contains(el) && /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName))) cloudRerender();
+      if (typing()) return;
+      if (ctx.pendingView && Live.viewing) { ctx.keepScroll = true; route(); } else if (ctx.pendingRemote) cloudRerender();
     }, 250);
   });
 

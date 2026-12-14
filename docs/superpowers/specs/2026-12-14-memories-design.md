@@ -18,3 +18,9 @@ Posts hang on the **date**, not the day, so deleting a date never deletes memori
 **Approaches:** inside the day JSON (would hit the size limit and change every day's sync), Cloud Storage (needs a paid plan), own records under the tour (picked: access follows the tour with no extra lists).
 
 **Rules:** new `memories` and `photos` under `tours/{id}`. Publish before pushing.
+
+## Later the same day: viewers
+
+Viewers can see and add to a tour's memories when **Memories** is ticked under "Viewers can see" (off by default, per tour).
+It's `opts.memories` on the tour's `tourViews` copy, which only editors can change. Viewers change and delete only their own posts.
+The rules look it up on every read and write, so unticking it or removing someone takes effect right away. Share links never get it.

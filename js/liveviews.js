@@ -14,7 +14,10 @@
   ];
   const DEFAULT_OPTS = { setlist: true, contacts: true, notes: true, lodging: true, confirmation: false, expenses: false, guests: false };
 
-  const optChecks = (attr, o) => OPT_LABELS.map(([k, label]) => `
+  // Viewers sign in, so they can post. Share links can't have this one.
+  const VIEW_LABELS = [...OPT_LABELS, ['memories', 'Memories: see every post and photo, and add their own']];
+
+  const optChecks = (attr, o) => (attr === 'viewopt' ? VIEW_LABELS : OPT_LABELS).map(([k, label]) => `
       <label class="chk chk-row"><input type="checkbox" data-${attr}="${k}" ${o[k] ? 'checked' : ''}> ${label}</label>`).join('');
 
   function opts(tour) {
@@ -203,6 +206,7 @@
         ${card('Weather', weatherBody)}
         ${card('Lodging', hotelBody)}
         ${card('Notes', d.notes ? `<div class="notes-view">${e(d.notes)}</div>` : '')}
+        ${Memories.usable() ? `<section class="card" id="sec-memories"><div class="card-h"><h2>Memories</h2><a class="btn btn-sm" href="${link('/memories')}">See all</a></div>${Memories.dayBox(d)}</section>` : ''}
       </div>
     </div>`;
   }

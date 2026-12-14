@@ -292,7 +292,8 @@ textarea { resize: vertical; line-height: 1.5; }
 code { background: #222; padding: 1px 5px; border-radius: 4px; font-size: 13px; }
 
 body.viewer:not(.viewer-in) .mainnav a:not([data-nav="overview"]):not([data-nav="today"]) { display: none; }
-body.viewer-in .mainnav a:not([data-nav="overview"]):not([data-nav="today"]):not([data-nav="tours"]):not([data-nav="account"]) { display: none; }
+body.viewer-in .mainnav a:not([data-nav="overview"]):not([data-nav="today"]):not([data-nav="memories"]):not([data-nav="tours"]):not([data-nav="account"]),
+body.viewer-in:not(.viewer-mem) .mainnav [data-nav="memories"] { display: none; }
 .inline-form select { width: auto; }
 .view-h { margin-top: 18px; }
 .viewer-banner {

@@ -193,6 +193,7 @@
     hash,
     viewing: null,      // id of the tour being viewed (viewer mode), else null
     kind: 'live',       // 'live' = a live link, 'view' = a tour I'm a viewer on
+    memories: false,    // viewing a tour that lets its viewers into Memories
     status,
     configured, start, stop, subscribe, linkFor, friendlyError,
     syncNow: syncAll,

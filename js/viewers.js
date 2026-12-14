@@ -3,11 +3,12 @@
  * data is a filtered copy of the tour (Share.payload, as on live links), so what isn't ticked never
  * reaches viewers. They are never in the tour's members, which keeps Band Docs, songs, saved
  * setlists and photos away from them.
+ * opts.memories isn't in data: it lets viewers see and add to the tour's Memories (js/memories.js).
  * made = the options data was built with. The rules refuse data built with outdated options.
  *
  * Two sides: people who can edit a tour look after its copy; viewers follow the copies they're on. */
 (function () {
-  const DEFAULT_OPTS = { setlist: true, contacts: true, notes: true, lodging: true, confirmation: false, expenses: false, guests: false };
+  const DEFAULT_OPTS = { setlist: true, contacts: true, notes: true, lodging: true, confirmation: false, expenses: false, guests: false, memories: false };
   const state = { uid: null, mine: null, invites: null, list: [] };
   const managed = new Map();           // tourId -> { unsub, ready, exists, opts, uids, people, invites, data }
   const refused = new Map();           // tourId -> when the server last said no
@@ -163,7 +164,7 @@
     return fs().onSnapshot(ref(id), (doc) => {
       if (!doc.exists()) { if (doc.metadata.fromCache) onError({ code: 'offline' }); else onData(null); return; }
       const d = doc.data({ serverTimestamps: 'estimate' });
-      try { onData({ payload: JSON.parse(d.data), updatedAt: d.updatedAt ? d.updatedAt.toMillis() : null }); }
+      try { onData({ payload: JSON.parse(d.data), updatedAt: d.updatedAt ? d.updatedAt.toMillis() : null, memories: !!d.opts && d.opts.memories === true }); }
       catch (e) { onError(e); }
     }, (e) => { if (/permission-denied/.test(e.code || '')) onData(null); else onError(e); });
   }
