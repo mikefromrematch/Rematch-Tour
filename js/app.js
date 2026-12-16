@@ -604,6 +604,20 @@
     else el.textContent = Live.status.state === 'syncing' ? 'Creating link…' : (Live.status.error || '');
   });
 
+  // The file name for this print page's PDF (phones that can't print share one).
+  function pdfName() {
+    const band = Store.settings().bandName || 'Rematch', parts = location.hash.replace(/^#\/?/, '').split('/');
+    const when = (id) => { const d = id && Store.day(id); return d ? ' ' + U.fmtDate(d.date, { month: 'short', day: 'numeric' }) : ''; };
+    const bar = document.querySelector('.print-toolbar .muted');
+    const what = {
+      print: () => `day sheet${when(parts[1])}`, 'print-all': () => 'day sheets', 'print-book': () => 'tour book',
+      settlement: () => `settlement${when(parts[1])}${parts[2] === 'venue' ? ' (venue copy)' : ''}`,
+      rider: () => `rider${parts[1] === 'band' ? '' : when(parts[1])}`, inputlist: () => 'input list', stageplot: () => 'stage plot',
+      doc: () => (bar ? bar.textContent.split(' · ')[0] : 'document'),
+    }[ctx.view];
+    return `${band} ${what ? what() : 'printout'}.pdf`.replace(/[\\/:*?"<>|]+/g, '-');
+  }
+
   function renderPrint() {
     if (ctx.view === 'print-book') { TourBook.draw(); return; }
     const days = ctx.printIds.map((id) => Store.day(id)).filter(Boolean);
@@ -1325,7 +1339,8 @@
           Store.deleteDay(d.id); location.hash = '#/';
         }
         break;
-      case 'do-print': window.print(); break;
+      case 'do-print': PrintShare.print(pdfName()); break;
+      case 'print-share': PrintShare.share(pdfName()); break;
       case 'sl-print': SetlistPrint.print(); break;
       case 'sl-share': SetlistPrint.share(); break;
       case 'book-today': TourBook.setRange(U.today(), ''); TourBook.draw(); break;

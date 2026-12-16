@@ -1,6 +1,6 @@
 /* The printed setlist (#/setlist/<dayId>): sized to fill exactly one Letter page, and printable
  * from phones. Phones whose print screen doesn't open (iPhone home-screen apps) get a one-page PDF
- * to share instead (Print, Save to Files, AirDrop), drawn from the same layout. */
+ * to share instead (js/printshare.js does the sharing), drawn from the same layout. */
 (function () {
   const PX = 96;                        // CSS px per inch
   const PAGE = { w: 8.5 * PX, h: 11 * PX };
@@ -48,9 +48,7 @@
     if (room && room < s.offsetWidth) s.style.zoom = String(room / s.offsetWidth);
   }
 
-  /* ---------- One-page PDF ---------- */
-  let made = null;   // { key, file }
-
+  /* ---------- One-page PDF (drawn here, for the rules CSS adds with ::before and ::after) ---------- */
   // Draws the laid-out sheet (logo, words, rules) onto a canvas, 200 dots per inch.
   async function picture() {
     await document.fonts.ready;
@@ -106,78 +104,19 @@
       g.fillText('—', t.x - 10 - w, y); g.fillText('—', t.x + t.w + 10, y);
     });
     s.style.zoom = was;
-    return new Promise((ok, no) => c.toBlob((b) => (b ? ok({ blob: b, w: c.width, h: c.height }) : no(new Error('no picture'))), 'image/jpeg', 0.9));
+    return new Promise((ok, no) => c.toBlob(async (b) => (b ? ok([{ bytes: new Uint8Array(await b.arrayBuffer()), w: c.width, h: c.height, pw: 612, ph: 792 }]) : no(new Error('no picture'))), 'image/jpeg', 0.9));
   }
 
-  // A one-page Letter PDF holding one JPEG.
-  async function pdf(jpg, w, h) {
-    const img = new Uint8Array(await jpg.arrayBuffer());
-    const enc = new TextEncoder(), parts = [], at = [];
-    let len = 0;
-    const put = (x) => { const b = typeof x === 'string' ? enc.encode(x) : x; parts.push(b); len += b.length; };
-    const obj = (n, body) => { at[n] = len; put(`${n} 0 obj\n`); body(); put('\nendobj\n'); };
-    const draw = 'q 612 0 0 792 0 0 cm /Im0 Do Q';
-    put('%PDF-1.4\n%\xE2\xE3\xCF\xD3\n');
-    obj(1, () => put('<< /Type /Catalog /Pages 2 0 R >>'));
-    obj(2, () => put('<< /Type /Pages /Kids [3 0 R] /Count 1 >>'));
-    obj(3, () => put('<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /XObject << /Im0 4 0 R >> >> /Contents 5 0 R >>'));
-    obj(4, () => { put(`<< /Type /XObject /Subtype /Image /Width ${w} /Height ${h} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${img.length} >>\nstream\n`); put(img); put('\nendstream'); });
-    obj(5, () => put(`<< /Length ${draw.length} >>\nstream\n${draw}\nendstream`));
-    const xref = len;
-    put(`xref\n0 6\n0000000000 65535 f \n${[1, 2, 3, 4, 5].map((n) => `${String(at[n]).padStart(10, '0')} 00000 n \n`).join('')}`);
-    put(`trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`);
-    return new Blob(parts, { type: 'application/pdf' });
-  }
-
-  async function file() {
-    const s = sheet();
-    const key = s && s.dataset.slKey + '|' + s.innerHTML.length;
-    if (made && made.key === key) return made.file;
-    const p = await picture();
-    const f = new File([await pdf(p.blob, p.w, p.h)], s.dataset.slName || 'Setlist.pdf', { type: 'application/pdf' });
-    made = { key, file: f };
-    return f;
-  }
-
-  async function share() {
-    let f;
-    try { f = await file(); } catch (e) { U.toast("Couldn't make the PDF"); return; }
-    if (navigator.share && navigator.canShare && navigator.canShare({ files: [f] })) {
-      try { await navigator.share({ files: [f], title: f.name.replace(/\.pdf$/, '') }); return; }
-      catch (e) {
-        if (e && e.name === 'AbortError') return;          // closed the share sheet
-        if (e && e.name === 'NotAllowedError') { note(true); return; }   // took too long: the button works now
-      }
-    }
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(f); a.download = f.name;
-    document.body.append(a); a.click(); a.remove();
-    setTimeout(() => URL.revokeObjectURL(a.href), 60000);
-  }
-
-  function note(on) { const n = document.querySelector('.sl-share-note'); if (n) n.hidden = !on; }
-  const phone = () => matchMedia('(pointer: coarse)').matches;
-
-  let opened = false;
-  // Not measured again here: print styles can be on by now, and the page was sized for paper already.
-  window.addEventListener('beforeprint', () => { opened = true; });
+  const name = () => { const s = sheet(); return (s && s.dataset.slName) || 'Setlist.pdf'; };
+  const share = () => PrintShare.share(name(), picture, 'sl-share');
+  const file = () => PrintShare.file(name(), picture);
+  const print = () => PrintShare.print(name(), picture, 'sl-share');
   window.addEventListener('resize', U.debounce(zoom, 150));
 
-  // The Print button. iPhone home-screen apps can't print, so they share the PDF straight away;
-  // other phones try printing and offer the PDF if their print screen didn't open.
-  function print() {
-    if (navigator.standalone === true) { share(); return; }
-    opened = false; note(false);
-    window.print();
-    if (phone()) setTimeout(() => { if (!opened && sheet()) note(true); }, 1500);
-  }
-
-  // After the page is drawn: size it, again once fonts are in, and get the PDF ready on phones
-  // (sharing has to start straight from the tap).
+  // After the page is drawn: size it, again once fonts are in, and get the PDF ready on phones.
   function ready() {
-    made = null;
     fit();
-    document.fonts.ready.then(() => { if (!sheet()) return; fit(); if (phone()) file().catch(() => {}); });
+    document.fonts.ready.then(() => { if (!sheet()) return; fit(); PrintShare.prepare(name(), picture); });
   }
 
   window.SetlistPrint = { ready, fit, print, share, file };
