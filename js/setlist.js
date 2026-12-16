@@ -81,6 +81,7 @@
     : x.break ? { id: U.uid(), title: x.title, break: true } : { id: U.uid(), title: x.title }));
 
   // Printed song size in pt: big for a short set, shrinking with the song count so the whole
+  // (Not used for printing any more: js/slprint.js measures the real page.) Kept for old callers;
   // set fits one Letter page (about 580pt of lines once the header and encore rule are in;
   // each break line takes about 25pt of that).
   function printSize(n, breaks = 0) {

@@ -183,6 +183,7 @@
       if (!d) { location.replace(Views.link('/')); return; }
       ctx.day = d;
       app.innerHTML = Views.setlistPrint(d);
+      SetlistPrint.ready();
     } else if (view === 'settlement') {
       const d = Store.day(id);
       if (!d || d.type !== 'show') { location.replace(d ? `#/day/${d.id}` : Views.link('/')); return; }
@@ -1325,6 +1326,8 @@
         }
         break;
       case 'do-print': window.print(); break;
+      case 'sl-print': SetlistPrint.print(); break;
+      case 'sl-share': SetlistPrint.share(); break;
       case 'book-today': TourBook.setRange(U.today(), ''); TourBook.draw(); break;
       case 'book-all': TourBook.setRange('', ''); TourBook.draw(); break;
       case 'sl-add': slAddTitle(b.dataset.title); break;

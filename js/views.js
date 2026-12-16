@@ -983,22 +983,22 @@
   /* ---------- Print ---------- */
   // Printed setlist: one page, big black-on-white type that steps down for longer sets.
   function setlistPrint(d) {
-    const size = Setlist.printSize(Setlist.count(d.setlist), d.setlist.filter((x) => x.break).length);
     const where = [d.venue && d.venue.name, d.city].filter(Boolean).join(', ');
     let n = 0;
     const rows = d.setlist.map((x) => {
       if (x.encore) return '<li class="sl-p-encore"><span>Encore</span></li>';
       if (x.break) return `<li class="sl-p-break">${e(x.title)}</li>`;
       n++;
-      return `<li class="sl-p-song" style="font-size:${size}pt"><span class="sl-p-n">${n}</span><span class="sl-p-t">${e(x.title)}</span></li>`;
+      return `<li class="sl-p-song"><span class="sl-p-n">${n}</span><span class="sl-p-t">${e(x.title)}</span></li>`;
     }).join('');
     return `
     <div class="print-toolbar no-print">
       <a class="btn btn-ghost" href="${link('/day/' + d.id)}">‹ Back</a>
       <span class="small muted">${Setlist.count(d.setlist)} songs</span>
-      <button class="btn btn-primary" data-act="do-print">Print setlist</button>
+      <button class="btn btn-primary" data-act="sl-print">Print setlist</button>
     </div>
-    <div class="sheets"><div class="sl-sheet">
+    <div class="sl-share-note no-print" hidden>Print screen didn't open? <button class="btn btn-sm btn-primary" data-act="sl-share">Share as PDF</button> then pick <strong>Print</strong>, or save it.</div>
+    <div class="sheets"><div class="sl-sheet" data-sl-key="${e(d.id)}" data-sl-name="${e(`${Store.settings().bandName || 'Rematch'} setlist ${U.fmtDate(d.date, { month: 'short', day: 'numeric' })}.pdf`)}">
       <div class="sl-p-head">
         <img src="assets/logo-black.png" alt="${e(Store.settings().bandName || 'Rematch')}" class="sl-p-logo">
         <span>${e(U.fmtDate(d.date, { weekday: 'short', month: 'short', day: 'numeric' }))}${where ? ' · ' + e(where) : ''}</span>

@@ -126,25 +126,27 @@
 
 /* Printed setlist */
 .sl-sheet {
-  width: 100%; max-width: 8.5in; background: #fff; color: #111;
-  padding: 0.5in 0.6in; border-radius: 4px; box-shadow: 0 10px 40px rgba(0,0,0,.6);
+  /* A real Letter page (the print margins are the padding); js/slprint.js sizes the songs to fill it
+     and shrinks the whole page to fit narrow windows. */
+  box-sizing: border-box; width: 8.5in; height: 11in; flex: none; overflow: hidden; background: #fff; color: #111;
+  padding: 0.45in; border-radius: 4px; box-shadow: 0 10px 40px rgba(0,0,0,.6);
   font-family: var(--head);
 }
+.sl-share-note { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px; margin: -6px 0 14px; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel); text-align: center; }
+.sl-share-note[hidden] { display: none; }
 .sl-p-head { display: flex; align-items: center; justify-content: space-between; gap: 16px; font: 600 10pt var(--body); color: #444; text-transform: uppercase; letter-spacing: .08em; border-bottom: 3px solid #111; padding-bottom: 8px; margin-bottom: 10px; }
 .sl-p-logo { height: 0.5in; width: auto; flex: none; }
 .sl-p-head span { text-align: right; }
 .sl-p-list { list-style: none; margin: 0; padding: 0; }
 .sl-p-song { display: flex; gap: .35em; align-items: baseline; line-height: 1.08; text-transform: uppercase; font-weight: 700; break-inside: avoid; }
 .sl-p-n { flex: none; min-width: 1.3em; text-align: right; font-weight: 500; color: #888; font-size: .55em; }
-.sl-p-t { min-width: 0; overflow-wrap: anywhere; }
+.sl-p-t { flex: 1; min-width: 0; white-space: nowrap; }
+.sl-p-t.is-wrap { white-space: normal; overflow-wrap: anywhere; }
 .sl-p-encore { display: flex; align-items: center; gap: 12px; margin: 10px 0; font: 700 12pt var(--head); letter-spacing: .3em; text-transform: uppercase; }
 .sl-p-encore::before, .sl-p-encore::after { content: ''; flex: 1; border-top: 3px solid #111; }
 .sl-p-break { display: flex; align-items: center; justify-content: center; gap: 10px; margin: 2px 0 4px; font: italic 700 14pt var(--body); color: #222; letter-spacing: .04em; break-inside: avoid; }
 .sl-p-break::before, .sl-p-break::after { content: '—'; color: #999; font-style: normal; }
 .sl-p-empty { font: 14pt var(--body); color: #666; }
-@media (max-width: 640px) {
-  .sl-sheet { padding: 20px 16px; }
-}
 
 @media print {
   /* Empty margin boxes: browsers then leave out their own date, page title, link and page number. */
@@ -180,7 +182,7 @@
   .sp-sheet .sp-svg { width: auto; max-width: 100%; height: 5.9in; margin: 0 auto; }
   .sp-svg .sp-lbl { font-size: 17px; }
   .sp-svg .sp-side { font-size: 18px; }
-  .sl-sheet { max-width: none; width: auto; padding: 0; box-shadow: none; border-radius: 0; }
+  .sl-sheet { zoom: 1 !important; width: auto; height: auto; overflow: visible; padding: 0; box-shadow: none; border-radius: 0; }
   .ds-head { flex-direction: row; }
   .ds-grid { grid-template-columns: 1.15fr 1fr; }
 }
