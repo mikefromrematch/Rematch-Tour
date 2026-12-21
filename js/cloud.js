@@ -508,9 +508,6 @@
     email = checkInvite(t, email);
     await Cloud.f.fs.updateDoc(tourRef(t), { invites: Cloud.f.fs.arrayUnion(email) });
   }
-  // The rules let only the owner (or admin) change who's on a tour; editors can only invite.
-  const managesMembers = (t) => t.role === 'owner' || isAdmin();
-
   // People on my other tours who aren't on this one or invited to it yet: [{ uid, name, email }].
   function knownPeople(t) {
     const viewers = (id) => (window.Viewers && Viewers.of(id)) || { uids: [], people: {}, invites: [] };
@@ -524,14 +521,13 @@
       });
     });
     return [...found.values()]
-      .filter((p) => !here.has(p.uid) && (p.name || p.email) && !invited.has(p.email.toLowerCase()) && (p.email || managesMembers(t)))
+      .filter((p) => !here.has(p.uid) && (p.name || p.email) && !invited.has(p.email.toLowerCase()))
       .sort((a, b) => (a.name || a.email).localeCompare(b.name || b.email, undefined, { sensitivity: 'base' }));
   }
-  // Resolves to 'added', or 'invited' when I can only invite.
+  // Anyone on the tour adds them straight on as an editor (the rules allow one at a time). Resolves to 'added'.
   async function addPerson(t, uid) {
     const p = knownPeople(t).find((x) => x.uid === uid);
     if (!p) throw new Error('They are already on this tour.');
-    if (!managesMembers(t)) { await invite(t, p.email); return 'invited'; }
     const { fs } = Cloud.f;
     await fs.updateDoc(tourRef(t), { memberUids: fs.arrayUnion(uid), [`members.${uid}`]: { role: 'editor', email: p.email, name: p.name } });
     return 'added';

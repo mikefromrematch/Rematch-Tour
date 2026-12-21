@@ -49,6 +49,15 @@ service cloud.firestore {
       }
       function changed() { return request.resource.data.diff(resource.data).affectedKeys(); }
       function okSize() { return request.resource.data.name is string && request.resource.data.name.size() < 200; }
+      // A member adds one person as an editor (from "Add from your tours"): appended to memberUids, nothing else touched.
+      function addsOneEditor() {
+        let before = resource.data.memberUids;
+        let after = request.resource.data.memberUids;
+        let n = after.size() == before.size() + 1 ? after[before.size()] : null;
+        return n is string && !(n in before) && after == before.concat([n])
+          && request.resource.data.members.diff(resource.data.members).affectedKeys().hasOnly([n])
+          && request.resource.data.members[n].role == 'editor';
+      }
 
       allow get: if isMember() || invited() || isAdmin();
       allow list: if isAdmin() || signedIn() && (uid() in resource.data.memberUids
@@ -77,6 +86,8 @@ service cloud.firestore {
         // Removing members and deleting the tour stay with the owner.
         || (isMember() && changed().hasOnly(['name', 'live', 'updatedAt', 'invites'])
           && request.resource.data.invites is list && request.resource.data.invites.size() <= 50)
+        // Editors: adding someone straight on as an editor.
+        || (isMember() && changed().hasOnly(['memberUids', 'members', 'updatedAt']) && addsOneEditor())
         // Accepting an invite: add yourself as an editor and remove your invite.
         || (invited()
           && changed().hasOnly(['memberUids', 'members', 'invites'])
