@@ -50,10 +50,21 @@
   const t = (x) => String(x == null ? '' : x).trim();
   const norm = (x) => t(x).toLowerCase().replace(/^the\s+/, '').replace(/[^a-z0-9]/g, '');
   const digits = (x) => t(x).replace(/\D/g, '');
+  // The AI is asked for "HH:MM" but doesn't always listen: also take 4pm, 4:30 P.M., 1600, 16.00,
+  // 16h00, noon, ranges (the start; "7-8pm" borrows the pm). A bare "4" is too vague and is left out.
   function time(x) {
-    const m = t(x).match(/^(\d{1,2}):(\d{2})/);
-    if (!m || +m[1] > 23 || +m[2] > 59) return '';
-    return `${U.pad(+m[1])}:${m[2]}`;
+    const s = t(x).toLowerCase().replace(/\bnoon\b/g, '12:00pm').replace(/\bmidnight\b/g, '12:00am');
+    const toks = [...s.matchAll(/(\d{1,4})(?:\s*[:.h]\s*(\d{2}))?\s*(?:([ap])\.?\s?m?\.?(?![a-z]))?/g)];
+    if (!toks.length) return '';
+    const [, num, mins, own] = toks[0];
+    let h, m = null;
+    if (mins != null) { h = +num; m = +mins; } else if (num.length >= 3) { h = +num.slice(0, -2); m = +num.slice(-2); } else h = +num;
+    const ap = own || (toks[1] && toks[1][3]);
+    if (m == null && !ap) return '';
+    m = m || 0;
+    if (ap) { if (h < 1 || h > 12) return ''; h = (h % 12) + (ap === 'p' ? 12 : 0); }
+    if (h > 23 || m > 59) return '';
+    return `${U.pad(h)}:${U.pad(m)}`;
   }
   const sameish = (a, b) => { const x = norm(a), y = norm(b); return !!x && !!y && (x === y || x.includes(y) || y.includes(x)); };
 

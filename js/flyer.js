@@ -1,7 +1,7 @@
 /* Read tour dates off a flyer image/PDF with Gemini (via Firebase AI Logic). */
 (function () {
   // Tried in order; the first is better at messy lettering, the second is a fast fallback
-  // used when the first is busy or slower than 15 seconds.
+  // used when the first is busy or slower than 40 seconds (a long advance email can take 20+).
   const MODELS = ['gemini-3.8-flash', 'gemini-3.5-flash-lite'];
   const MAX_SIDE = 2000;
   let aiMod = null;
@@ -118,7 +118,7 @@
         const m = ai.getGenerativeModel(aiInst, {
           model,
           generationConfig: { responseMimeType: 'application/json', responseSchema: schemaFn(ai.Schema), temperature: 0 },
-        }, { timeout: model === MODELS[MODELS.length - 1] ? 60000 : 20000 });
+        }, { timeout: model === MODELS[MODELS.length - 1] ? 60000 : 40000 });
         const res = await m.generateContent(content);
         return JSON.parse(res.response.text());
       } catch (e) {
