@@ -753,11 +753,13 @@
         // If the city made the search too narrow, try the name alone.
         if (!results.length && query !== q) results = await Maps.searchPlaces(q, bias);
       } catch (e) {
-        if (seq === Suggest.seq) Suggest.show(input, [], "Can't search right now (no signal?). Type the address below.");
+        if (seq === Suggest.seq) Suggest.show(input, [], `Can't search right now (no signal?). ${input.dataset.suggest === 'food' ? 'You can still save the name.' : 'Type the address below.'}`);
         return;
       }
       if (seq !== Suggest.seq || document.activeElement !== input) return;
-      Suggest.show(input, results, results.length ? 'Not in the list? Just type the address below.' : 'No matches. Type the address below.');
+      const food = input.dataset.suggest === 'food';
+      Suggest.show(input, results, food ? (results.length ? 'Not in the list? Just save the name.' : 'No matches. You can still save the name.')
+        : results.length ? 'Not in the list? Just type the address below.' : 'No matches. Type the address below.');
     }, 300),
 
     show(input, items, note) {
@@ -802,6 +804,13 @@
       Suggest.close();
       const kind = input.dataset.suggest;
       const address = r.hasStreet ? r.address : (r.address || r.city);
+
+      if (kind === 'food') {
+        const f = input.form.elements;
+        input.value = r.name;
+        f.address.value = address; f.lat.value = r.lat; f.lng.value = r.lng;
+        return;
+      }
 
       if (kind === 'newvenue') {
         const f = input.form.elements;
@@ -996,6 +1005,7 @@
   // Waits a moment, so a tap on the card that caused this change lands before the card redraws.
   const refreshVenueMemory = U.debounce(drawVenueMemory, 400);
   function drawVenueMemory() {
+    if (ctx.view === 'day') Food.draw(ctx.day); // a new pin moves what's near
     const host = document.getElementById('venue-memory');
     if (!host || !ctx.day) return;
     const html = Views.venueMemory(ctx.day, vmPicks());
@@ -1082,6 +1092,7 @@
     }
     writeBind(t);
     if (t.dataset.suggest) {
+      if (t.dataset.suggest === 'food') ['address', 'lat', 'lng'].forEach((k) => { t.form.elements[k].value = ''; }); // a changed name isn't the place that was picked
       if (t.dataset.suggest === 'newvenue') {
         // Typing again means the earlier pick no longer applies.
         ['vAddress', 'vLat', 'vLng', 'vCity'].forEach((n) => { t.form.elements[n].value = ''; });
@@ -1250,6 +1261,18 @@
       return;
     }
 
+    if (kind === 'food' && ctx.day) {
+      const how = Food.save(ctx.day, data);
+      if (!how) { U.toast('Type the name of the place first'); return; }
+      Store.save(true);
+      f.reset();
+      ['address', 'lat', 'lng'].forEach((k) => { f.elements[k].value = ''; }); // reset() leaves hidden inputs alone
+      Suggest.close();
+      Food.draw(ctx.day);
+      U.toast({ saved: 'Spot saved', updated: 'Spot updated', known: 'Already in your favorites' }[how]);
+      return;
+    }
+
     if (kind === 'add-exp' && ctx.day) {
       ctx.day.expenses.push({
         id: U.uid(), time: data.time, category: data.category.trim(), description: data.description.trim(),
@@ -1294,6 +1317,15 @@
   });
 
   app.addEventListener('click', (ev) => {
+    const pick = ev.target.closest('[data-food-where], [data-food-app]');
+    if (pick && ctx.day) {
+      const on = pick.dataset.foodApp ? 'food-app' : 'food-where', value = pick.dataset.foodApp || pick.dataset.foodWhere;
+      if (pick.dataset.foodApp) Food.setApp(value); else Food.setWhere(ctx.day, value);
+      Food.draw(ctx.day);
+      const now = app.querySelector(`[data-${on}="${value}"]`);
+      if (now) now.focus();
+      return;
+    }
     const b = ev.target.closest('[data-act]');
     if (!b || b.tagName === 'INPUT') return;
     const act = b.dataset.act;
@@ -1506,6 +1538,14 @@
         b.disabled = true;
         Cloud.uploadTour(t).then(() => { U.toast('Saved to your account'); ctx.keepScroll = true; route(); })
           .catch((e) => { b.disabled = false; U.toast(/permission/.test(e.code || '') ? "This tour is already in someone else's account. Ask them to invite you." : Cloud.friendly(e)); ctx.keepScroll = true; route(); });
+        break;
+      }
+      case 'food-del': {
+        const back = Food.remove(d, b.dataset.id);
+        if (!back) break;
+        Store.save(true);
+        Food.draw(d);
+        U.toast('Spot removed', { label: 'Undo', onClick: () => { back(); Store.save(true); if (ctx.view === 'day') Food.draw(ctx.day); } });
         break;
       }
       case 'add-member': {

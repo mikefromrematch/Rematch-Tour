@@ -484,8 +484,9 @@ body.viewer:not(.viewer-in) #nav-account { display: none; }
   .day-cards #sec-weather { order: 13; }
   .day-cards #sec-travel { order: 14; }
   .day-cards #sec-hotel { order: 15; }
-  .day-cards #sec-notes { order: 16; }
-  .day-cards #sec-memories { order: 17; }
+  .day-cards #sec-food { order: 16; }
+  .day-cards #sec-notes { order: 17; }
+  .day-cards #sec-memories { order: 18; }
   .add-day { grid-template-columns: 1fr 1fr; }
   .add-day .btn { grid-column: 1 / -1; }
 }
@@ -542,6 +543,16 @@ body.viewer:not(.viewer-in) #nav-account { display: none; }
 .vm-sub { margin-top: 14px; }
 .vm-what { min-width: 0; overflow-wrap: anywhere; }
 .vm-earlier { margin-top: 12px; }
+
+/* ---------- Food finder ---------- */
+.food-find { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.food-find .btn { justify-content: center; text-align: center; }
+.food-opts { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; margin: 10px 0 14px; }
+.food-opt { display: flex; gap: 4px; }
+.food-fav { display: flex; align-items: center; gap: 8px; padding: 9px 0; border-bottom: 1px solid var(--line); }
+.food-main { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.food-fav .x { width: 36px; height: 36px; border-radius: 8px; border: 1px solid var(--line); background: transparent; color: var(--muted); font-size: 18px; cursor: pointer; flex: none; }
+.food-add { display: grid; gap: 10px; margin-top: 14px; }
 
 /* ---------- Docs ---------- */
 .doc-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 16px; }

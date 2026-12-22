@@ -486,6 +486,7 @@
             ${field('Confirmation #', 'hotel.confirmation', h.confirmation)}
             ${timeField('Check-in', 'hotel.checkIn', h.checkIn)}
           </div>`)}
+        ${card('Food', 'food', Food.section(d))}
         ${isShow ? spending : ''}
         ${card('Notes', 'notes', `<textarea data-bind="notes" rows="6" placeholder="Parking, load-in door, hospitality, guarantee / settlement, merch split, guest list, wifi…">${e(d.notes)}</textarea>`)}
       </div>
