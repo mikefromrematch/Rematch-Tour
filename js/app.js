@@ -1515,7 +1515,7 @@
         const who = p.name || p.email;
         b.disabled = true;
         Cloud.addPerson(t, p.uid)
-          .then((how) => U.toast(how === 'added' ? `${who} is on "${t.name}"` : `Invited ${who}. They join the next time they open the app.`))
+          .then(() => U.toast(`${who} is on "${t.name}"`))
           .catch((x) => { b.disabled = false; U.toast(x.code ? Cloud.friendly(x) : x.message); });
         break;
       }

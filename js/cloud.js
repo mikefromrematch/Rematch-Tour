@@ -524,13 +524,12 @@
       .filter((p) => !here.has(p.uid) && (p.name || p.email) && !invited.has(p.email.toLowerCase()))
       .sort((a, b) => (a.name || a.email).localeCompare(b.name || b.email, undefined, { sensitivity: 'base' }));
   }
-  // Anyone on the tour adds them straight on as an editor (the rules allow one at a time). Resolves to 'added'.
+  // Anyone on the tour adds them straight on as an editor (the rules allow one at a time).
   async function addPerson(t, uid) {
     const p = knownPeople(t).find((x) => x.uid === uid);
     if (!p) throw new Error('They are already on this tour.');
     const { fs } = Cloud.f;
     await fs.updateDoc(tourRef(t), { memberUids: fs.arrayUnion(uid), [`members.${uid}`]: { role: 'editor', email: p.email, name: p.name } });
-    return 'added';
   }
   async function cancelInvite(t, email) {
     await Cloud.f.fs.updateDoc(tourRef(t), { invites: Cloud.f.fs.arrayRemove(email) });
